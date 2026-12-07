@@ -53,7 +53,7 @@ export function MobileMenu({ items }: MobileMenuProps) {
               <SignUpButton>
                 <button
                   type="button"
-                  className="bg-primary text-on-primary text-label-md px-4 py-1.5 rounded-sm hover:bg-primary-container shadow-sm transition-colors"
+                  className="bg-primary-gradient text-on-primary text-label-md px-4 py-1.5 rounded-sm hover:opacity-90 shadow-card transition-opacity"
                 >
                   Sign up
                 </button>

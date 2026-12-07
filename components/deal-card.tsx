@@ -13,6 +13,8 @@ type DealCardProps = {
   price: string;
   originalPrice?: string;
   dropLabel?: string;
+  /** Marks the cheapest offer in the current result set. */
+  bestPrice?: boolean;
   /** Exact listing URL returned by the source. Opens in a new tab. */
   dealUrl: string;
   /** Internal product detail page, when a product match exists. */
@@ -40,6 +42,7 @@ export function DealCard({
   price,
   originalPrice,
   dropLabel,
+  bestPrice = false,
   dealUrl,
   productHref,
   onDealClick,
@@ -113,7 +116,12 @@ export function DealCard({
               ) : null}
             </div>
             {dropLabel ? (
-              <span className="text-label-sm text-green-600 font-bold">{dropLabel}</span>
+              <span className="text-label-sm text-savings font-bold">{dropLabel}</span>
+            ) : null}
+            {bestPrice ? (
+              <span className="ml-2 text-label-sm text-accent bg-accent-soft px-2 py-0.5 rounded-full">
+                Best price
+              </span>
             ) : null}
           </div>
           <div className="flex items-center gap-2">

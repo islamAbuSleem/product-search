@@ -7,7 +7,7 @@ type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
 
 const variantClasses = {
   hero:
-    "pl-[48px] pr-md py-md text-body-lg text-on-surface bg-surface-bright rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all",
+    "h-14 pl-[52px] pr-md text-body-lg text-on-surface bg-surface-container-lowest rounded-sm border-outline-variant focus:outline-none focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all",
   well:
     "pl-10 pr-4 py-2 text-body-md text-on-surface bg-surface-container-low rounded-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-inner",
 };

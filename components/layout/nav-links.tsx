@@ -17,10 +17,10 @@ export function NavLinks({ items }: NavLinksProps) {
           <Link
             key={item.href}
             href={item.href}
-            className={`h-full flex items-center font-body-md transition-all duration-200 ${
+            className={`flex items-center font-body-md transition-all duration-200 rounded-full px-3 py-1.5 ${
               active
-                ? "text-primary border-b-2 border-primary opacity-80"
-                : "text-on-surface-variant hover:text-primary transition-colors"
+                ? "bg-primary-fixed text-primary"
+                : "text-on-surface-variant hover:text-primary hover:bg-surface-container-low"
             }`}
           >
             {item.label}

@@ -6,9 +6,9 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary:
-    "bg-primary text-on-primary hover:bg-primary-container shadow-sm px-md py-sm rounded-sm",
+    "bg-primary-gradient text-on-primary hover:opacity-90 shadow-card px-md py-sm rounded-sm",
   secondary:
-    "bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low shadow-sm px-md py-sm gap-xs rounded-sm",
+    "bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low shadow-card px-md py-sm gap-xs rounded-sm",
   ghost:
     "text-on-surface-variant hover:text-primary hover:bg-surface-container-low p-1 rounded-sm transition-colors",
 };

@@ -8,6 +8,7 @@ import {TopNav} from "@/components/layout/top-nav"
 import {Footer} from "@/components/layout/footer"
 import {PageShell} from "@/components/layout/page-shell"
 import {DealCard} from "@/components/deal-card"
+import {HowItWorks} from "@/components/how-it-works"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Icon} from "@/components/ui/icon"
@@ -36,11 +37,11 @@ function descriptionAddsValue(product: ProductResult): boolean {
 }
 
 const EXAMPLE_QUERIES = [
-  "wireless earbuds under $50",
-  "gaming laptop under $1000",
-  "noise cancelling headphones",
-  "mechanical keyboard",
-  "4k monitor",
+  {query: "wireless earbuds under $50", icon: "headphones"},
+  {query: "gaming laptop under $1000", icon: "laptop_mac"},
+  {query: "noise cancelling headphones", icon: "headphones"},
+  {query: "mechanical keyboard", icon: "keyboard"},
+  {query: "4k monitor", icon: "monitor"},
 ] as const
 
 type SearchResponse = {
@@ -179,28 +180,32 @@ function HomeInner() {
   }
 
   const hasResults = data && (data.dealResults.length > 0 || data.productResults.length > 0)
+  const displayedDeals = data ? sortedDeals(data.dealResults) : []
+  const lowestDealPrice =
+    displayedDeals.length > 0 ? Math.min(...displayedDeals.map((deal) => deal.price)) : undefined
   const trimmedQuery = query.trim()
 
   return (
     <>
       <TopNav />
       <PageShell className="space-y-xl">
-        <section>
-          <div className="max-w-4xl mx-auto">
+        <section className="relative overflow-hidden rounded-lg hero-gradient px-md sm:px-xl py-xl">
+          <div className="absolute inset-0 hero-pattern opacity-50 pointer-events-none" aria-hidden="true" />
+          <div className="relative max-w-4xl mx-auto">
             <div className="text-center mb-xl">
-              <h1 className="text-display-lg text-on-surface mb-md">Professional Grade Market Intelligence</h1>
-              <p className="text-body-lg text-on-surface-variant">
-                Discover the optimal product strategy. Input plain language queries to analyze thousands of data points instantly.
+              <h1 className="text-display-lg text-on-surface mb-md">Search once. See every store&apos;s price.</h1>
+              <p className="text-body-lg text-on-surface-variant max-w-2xl mx-auto">
+                Type what you want in plain words. We compare stores and show the lowest price first.
               </p>
             </div>
-            <form onSubmit={handleSearch} className="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-card p-lg flex flex-col gap-lg">
+            <form onSubmit={handleSearch} className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-raised p-md sm:p-lg flex flex-col gap-lg">
               <div className="relative w-full flex items-center">
                 <Input
                   variant="hero"
                   leadingIcon="search"
                   placeholder="e.g., 'Best noise-cancelling headphones under $200'"
                   aria-label="Product search"
-                  className="pr-32"
+                  className="pr-36"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -210,29 +215,29 @@ function HomeInner() {
                   </Button>
                 </div>
               </div>
-              {trimmedQuery.length === 0 && !loading ? (
-                <p className="text-label-sm text-secondary text-center">Type a product to search</p>
-              ) : null}
               <div className="flex flex-col items-center gap-md">
                 <div className="flex flex-wrap justify-center gap-sm">
                   {EXAMPLE_QUERIES.map((example) => (
                     <button
-                      key={example}
+                      key={example.query}
                       type="button"
-                      onClick={() => runExample(example)}
+                      onClick={() => runExample(example.query)}
                       disabled={loading}
-                      className="rounded-full border border-outline-variant bg-surface-container-low px-3 py-1.5 text-label-md text-on-surface-variant hover:border-primary hover:text-primary transition-colors disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest/80 px-4 py-2 text-label-md text-on-surface-variant hover:border-primary hover:text-primary hover:bg-primary-fixed/40 transition-colors disabled:opacity-60"
                     >
-                      {example}
+                      <Icon name={example.icon} size={16} />
+                      {example.query}
                     </button>
                   ))}
                 </div>
-                <p className="text-label-sm text-secondary">Compares prices across stores via Google Shopping</p>
+                <p className="text-label-md text-secondary">Compares prices across stores via Google Shopping</p>
               </div>
             </form>
             {error ? <p className="text-body-md text-error mt-md text-center">{error}</p> : null}
           </div>
         </section>
+
+        {!data && !loading ? <HowItWorks /> : null}
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-lg text-body-md text-on-surface-variant">
@@ -288,7 +293,7 @@ function HomeInner() {
                   <>
                     <h3 className="text-title-md text-on-surface mb-md">Deals</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md mb-xl">
-                      {sortedDeals(data.dealResults).map((deal) => {
+                      {displayedDeals.map((deal) => {
                         const productMatch =
                           data.productResults.find((product) => product.id === deal.productId) ??
                           findProductMatch(deal.title, data.productResults)
@@ -305,6 +310,7 @@ function HomeInner() {
                             price={`$${deal.price.toFixed(2)}`}
                             originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
                             dropLabel={deal.discountAmount}
+                            bestPrice={deal.price === lowestDealPrice}
                             dealUrl={deal.url}
                             productHref={productHref}
                             onDealClick={() => trackDealClick(deal)}
