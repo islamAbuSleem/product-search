@@ -21,7 +21,10 @@ export default function PrivacyPage() {
           </p>
           <ul className="list-disc list-inside space-y-2 text-body-md text-on-surface-variant">
             <li>Prices and product details come from Google Shopping via SerpAPI.</li>
-            <li>Search results and search activity are stored in Cloudflare KV for 7 days.</li>
+            <li>
+              Search results and search activity are stored in Cloudflare KV for 7 days. Raw queries are visible
+              only to the site owner.
+            </li>
             <li>Clerk handles sign-in and account sessions.</li>
             <li>PostHog records product analytics events.</li>
             <li>Saved searches and followed products are stored in the app&apos;s Sanity dataset under your Clerk user id.</li>

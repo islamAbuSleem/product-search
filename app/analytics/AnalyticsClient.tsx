@@ -15,6 +15,7 @@ type AnalyticsClientProps = {
   topQueries: QueryCount[]
   topMerchants: MerchantCount[]
   recentDealCount: number
+  isOwner: boolean
 }
 
 const queryColumns = [
@@ -28,6 +29,7 @@ export function AnalyticsClient({
   topQueries,
   topMerchants,
   recentDealCount,
+  isOwner,
 }: AnalyticsClientProps) {
   const posthog = usePostHog()
 
@@ -58,16 +60,22 @@ export function AnalyticsClient({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-md">
         <PanelCard title="Most searched queries">
-          {topQueries.length > 0 ? (
-            <DataTable
-              columns={queryColumns}
-              rows={topQueries.map((entry) => ({
-                query: entry.query,
-                searches: String(entry.count),
-              }))}
-            />
+          {isOwner ? (
+            topQueries.length > 0 ? (
+              <DataTable
+                columns={queryColumns}
+                rows={topQueries.map((entry) => ({
+                  query: entry.query,
+                  searches: String(entry.count),
+                }))}
+              />
+            ) : (
+              <p className="text-body-md text-on-surface-variant">No queries recorded yet.</p>
+            )
           ) : (
-            <p className="text-body-md text-on-surface-variant">No queries recorded yet.</p>
+            <p className="text-body-md text-on-surface-variant">
+              Search query details are private to the site owner.
+            </p>
           )}
           <p className="text-label-sm text-secondary mt-md">
             Best effort, from the last 7 days of activity. Up to 20 queries are tracked.
