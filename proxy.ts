@@ -1,4 +1,8 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { reportClerkKeyMode } from "@/lib/env";
+
+// Server startup guard: logs (never crashes) when test keys reach production.
+reportClerkKeyMode();
 
 const isProtectedRoute = createRouteMatcher(["/my-searching(.*)"]);
 
