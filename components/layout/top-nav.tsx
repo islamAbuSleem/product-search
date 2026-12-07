@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { NavLinks } from "./nav-links";
+import { MobileMenu } from "./mobile-menu";
 import { Icon } from "../ui/icon";
 import { Input } from "../ui/input";
 import { StatusIndicator } from "../ui/status-indicator";
@@ -30,8 +31,8 @@ export function TopNav({
   statusTone = "synced",
 }: TopNavProps) {
   return (
-    <header className="bg-surface-container-lowest w-full z-50 sticky top-0 border-b border-outline-variant">
-      <div className="flex justify-between items-center h-16 px-margin-desktop max-w-max-width mx-auto w-full">
+    <header className="relative bg-surface-container-lowest w-full z-50 sticky top-0 border-b border-outline-variant">
+      <div className="flex justify-between items-center h-16 px-margin-mobile md:px-margin-desktop max-w-max-width mx-auto w-full">
         <div className="flex items-center gap-xl flex-1 min-w-0">
           <Link href="/" className="flex items-center gap-2 shrink-0">
             <Icon name="hub" className="text-primary" />
@@ -53,10 +54,10 @@ export function TopNav({
             </div>
           ) : null}
         </div>
-        <nav className="hidden md:flex items-center gap-lg h-full">
+        <nav className="hidden md:flex items-center gap-sm lg:gap-lg h-full">
           <NavLinks items={items} />
         </nav>
-        <div className="flex items-center gap-md ml-xl">
+        <div className="hidden md:flex items-center gap-sm lg:gap-md ml-md lg:ml-xl">
           <button
             type="button"
             aria-label="Notifications"
@@ -93,6 +94,7 @@ export function TopNav({
             <UserButton />
           </Show>
         </div>
+        <MobileMenu items={items} />
       </div>
     </header>
   );

@@ -8,7 +8,7 @@ export function Footer() {
 
   return (
     <footer className="bg-surface-container-low w-full mt-auto border-t border-outline-variant">
-      <div className="flex flex-col md:flex-row justify-between items-center py-xl px-margin-desktop max-w-max-width mx-auto w-full gap-md md:gap-xl">
+      <div className="flex flex-col md:flex-row justify-between items-center py-xl px-margin-mobile md:px-margin-desktop max-w-max-width mx-auto w-full gap-md md:gap-xl">
         <div className="text-title-md font-bold text-on-surface flex items-center gap-2">
           <Icon name="hub" />
           Product Mining
