@@ -13,6 +13,10 @@ export const DealResultSchema = z.object({
   discountAmount: z.string().optional(),
   description: z.string().max(300),
   url: z.string().url(),
+  /** Exact merchant listing URL, only when the source returned one. */
+  directUrl: z.string().url().optional(),
+  /** SerpAPI immersive product page token, used lazily on the product page. */
+  immersiveToken: z.string().optional(),
   matchedPrice: z.number().optional(),
 })
 

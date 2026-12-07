@@ -6,6 +6,7 @@ import {EmptyState} from "@/components/EmptyState"
 import {OfferList} from "@/components/OfferList"
 import {Icon} from "@/components/ui/icon"
 import {titlesMatch} from "@/lib/search/dedupe"
+import {resolveDirectMerchantUrl} from "@/lib/search/immersive"
 import {getStoredDeal, getStoredDeals, getStoredProduct} from "@/lib/search/storage"
 
 export const dynamic = "force-dynamic"
@@ -56,6 +57,7 @@ export default async function ProductPage({params, searchParams}: PageProps) {
   offers.sort((a, b) => a.price - b.price)
 
   const primary = highlighted ?? offers[0]
+  const primaryDirectUrl = primary ? await resolveDirectMerchantUrl(primary) : undefined
 
   return (
     <>
@@ -114,12 +116,12 @@ export default async function ProductPage({params, searchParams}: PageProps) {
                       </div>
                     </div>
                     <a
-                      href={primary.url}
+                      href={primaryDirectUrl ?? primary.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary font-title-md text-title-md px-md py-2.5 rounded-lg hover:bg-primary/90 transition-all shadow-sm active:scale-[0.98]"
                     >
-                      View at {primary.merchant}
+                      {primaryDirectUrl ? `View at ${primary.merchant}` : "View on Google Shopping"}
                       <Icon name="open_in_new" size={18} />
                     </a>
                   </div>

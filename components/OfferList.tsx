@@ -84,7 +84,7 @@ export function OfferList({productId, offers, highlightOfferId}: OfferListProps)
                 price={`$${offer.price.toFixed(2)}`}
                 originalPrice={offer.originalPrice ? `$${offer.originalPrice.toFixed(2)}` : undefined}
                 dropLabel={offer.discountAmount}
-                dealUrl={offer.url}
+                dealUrl={offer.directUrl ?? offer.url}
                 onDealClick={() => trackClickOut(offer, productId)}
               />
             </div>

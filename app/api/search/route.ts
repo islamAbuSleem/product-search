@@ -158,6 +158,8 @@ Rank by specificity and return JSON.`
           description: raw.description ?? d.description,
           matchedPrice: raw.price,
           url: raw.url,
+          directUrl: raw.directUrl,
+          immersiveToken: raw.immersiveToken,
         }
       })
       if (groundedDeals.every(Boolean)) {
@@ -187,6 +189,8 @@ Rank by specificity and return JSON.`
           : undefined,
       description: (r.description ?? r.title).slice(0, 200),
       url: r.url,
+      directUrl: r.directUrl,
+      immersiveToken: r.immersiveToken,
       matchedPrice: r.price,
     })),
     query,

@@ -3,6 +3,8 @@ export type RawListing = {
   price: number
   originalPrice?: number
   url: string
+  directUrl?: string
+  immersiveToken?: string
   thumbnail?: string
   site: string
   description?: string

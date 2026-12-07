@@ -9,6 +9,30 @@ function parsePrice(value: unknown): number | undefined {
   return undefined
 }
 
+function httpUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  try {
+    const url = new URL(value)
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Only accept a direct link when the source really returned a merchant URL. */
+function merchantUrl(value: unknown): string | undefined {
+  const url = httpUrl(value)
+  if (!url) return undefined
+  const host = new URL(url).hostname
+  return host === "google.com" || host.endsWith(".google.com") ? undefined : url
+}
+
+function immersiveToken(value: unknown): string | undefined {
+  const url = httpUrl(value)
+  if (!url) return undefined
+  return new URL(url).searchParams.get("page_token") ?? undefined
+}
+
 export async function fetchSerpApi(query: string, scope: string[]): Promise<RawListing[]> {
   const key = process.env.SERPAPI_KEY
   if (!key) return []
@@ -32,7 +56,9 @@ export async function fetchSerpApi(query: string, scope: string[]): Promise<RawL
     const data = (await res.json()) as {
       shopping_results?: Array<{
         title?: string
+        link?: string
         product_link?: string
+        serpapi_immersive_product_api?: string
         product_photos?: string[]
         price?: string
         extracted_price?: number
@@ -60,6 +86,8 @@ export async function fetchSerpApi(query: string, scope: string[]): Promise<RawL
         price,
         originalPrice: parsePrice((r as {extracted_old_price?: number; old_price?: string}).extracted_old_price ?? (r as {old_price?: string}).old_price),
         url: r.product_link,
+        directUrl: merchantUrl(r.link),
+        immersiveToken: immersiveToken(r.serpapi_immersive_product_api),
         thumbnail: thumb,
         site,
         description: r.snippet ?? r.extensions?.join(" ") ?? r.title,
