@@ -23,6 +23,15 @@ type DealCardProps = {
   followed?: boolean;
 };
 
+function isGoogleHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "google.com" || host.endsWith(".google.com");
+  } catch {
+    return false;
+  }
+}
+
 export function DealCard({
   rank,
   merchant,
@@ -38,6 +47,13 @@ export function DealCard({
   onFollow,
   followed = false,
 }: DealCardProps) {
+  const dealIsGoogle = isGoogleHost(dealUrl);
+  const dealLabel = dealIsGoogle
+    ? "View on Google Shopping"
+    : merchant.trim()
+      ? `View at ${merchant}`
+      : "View Deal";
+
   return (
     <GlassCard className="flex flex-col relative overflow-hidden group h-full">
       <div className="absolute top-0 left-0 right-0 p-3 z-10 flex justify-between items-start pointer-events-none">
@@ -108,7 +124,7 @@ export function DealCard({
               onClick={onDealClick}
               className="flex-1 bg-primary text-on-primary font-title-md text-title-md py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-primary/90 transition-all shadow-sm active:scale-[0.98]"
             >
-              View Deal
+              {dealLabel}
               <Icon name="open_in_new" size={18} />
             </a>
             {productHref ? (
