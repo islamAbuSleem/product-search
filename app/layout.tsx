@@ -1,9 +1,13 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { reportClerkKeyMode } from "@/lib/env";
 import "./globals.css";
 import { PostHogProvider } from "@/components/PostHogProvider";
 import { SanityLive } from "@/sanity/lib/live";
+
+// Runs during build and on the server; only logs in production.
+reportClerkKeyMode();
 
 const inter = Inter({
   variable: "--font-inter",
