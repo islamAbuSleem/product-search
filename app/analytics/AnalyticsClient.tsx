@@ -11,7 +11,7 @@ type MerchantCount = {name: string; count: number}
 
 type AnalyticsClientProps = {
   totalSearches: number
-  uniqueQueries: number
+  trackedQueries: number
   topQueries: QueryCount[]
   topMerchants: MerchantCount[]
   recentDealCount: number
@@ -25,7 +25,7 @@ const queryColumns = [
 
 export function AnalyticsClient({
   totalSearches,
-  uniqueQueries,
+  trackedQueries,
   topQueries,
   topMerchants,
   recentDealCount,
@@ -55,7 +55,7 @@ export function AnalyticsClient({
     <div className="space-y-xl">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
         <MetricCard label="Total searches" value={String(totalSearches)} />
-        <MetricCard label="Unique queries" value={String(uniqueQueries)} />
+        <MetricCard label="Tracked queries" value={String(trackedQueries)} caption="Top 20 kept" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-md">
@@ -78,7 +78,8 @@ export function AnalyticsClient({
             </p>
           )}
           <p className="text-label-sm text-secondary mt-md">
-            Best effort, from the last 7 days of activity. Up to 20 queries are tracked.
+            Best effort, since the counter started. It resets after 7 days with no searches. Up to 20 queries
+            are kept.
           </p>
         </PanelCard>
 

@@ -28,6 +28,7 @@ export function GlassCard({ children, className = "" }: { children: ReactNode; c
 type MetricCardProps = {
   label: string;
   value: string;
+  caption?: string;
   delta?: {
     text: string;
     trend: "up" | "down" | "flat";
@@ -40,12 +41,13 @@ const trendConfig = {
   flat: { icon: "remove", classes: "text-on-surface-variant" },
 } as const;
 
-export function MetricCard({ label, value, delta }: MetricCardProps) {
+export function MetricCard({ label, value, caption, delta }: MetricCardProps) {
   const trend = delta ? trendConfig[delta.trend] : null;
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-md shadow-sm">
       <div className="text-on-surface-variant text-label-md uppercase tracking-wider mb-xs">{label}</div>
       <div className="text-on-surface text-headline-md mb-xs">{value}</div>
+      {caption ? <div className="text-label-sm text-secondary">{caption}</div> : null}
       {delta && trend ? (
         <div className={`flex items-center text-label-sm ${trend.classes}`}>
           <span className="material-symbols-outlined text-[14px] mr-xs" aria-hidden="true">

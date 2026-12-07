@@ -39,13 +39,13 @@ export default async function AnalyticsPage() {
           <div className="mb-lg">
             <h1 className="text-headline-lg text-on-surface">Product analytics</h1>
             <p className="text-body-md text-on-surface-variant mt-2 w-full">
-              Search activity recorded by this app over the last 7 days, plus the merchants in recently stored
-              deals. Counts are best effort.
+              Search activity recorded by this app since the counter started. It resets after 7 days with no
+              searches. Merchant counts come from recently stored deals. Counts are best effort.
             </p>
           </div>
           <AnalyticsClient
             totalSearches={totalSearches}
-            uniqueQueries={topQueries.length}
+            trackedQueries={topQueries.length}
             topQueries={isOwner ? topQueries : []}
             topMerchants={topMerchants}
             recentDealCount={recentDeals.length}
