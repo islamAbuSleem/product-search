@@ -20,6 +20,27 @@ function trackClickOut(offer: DealResult, productId: string) {
 export function OfferList({productId, offers, highlightOfferId}: OfferListProps) {
   const {isSignedIn} = useUser()
   const [followed, setFollowed] = useState(false)
+  const [followPending, setFollowPending] = useState(false)
+  const [followError, setFollowError] = useState<string | null>(null)
+
+  async function handleFollow() {
+    setFollowPending(true)
+    setFollowError(null)
+    setFollowed(true)
+    try {
+      const res = await fetch("/api/saved-searches", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({productId}),
+      })
+      if (!res.ok) throw new Error("Follow failed")
+    } catch {
+      setFollowed(false)
+      setFollowError("Could not follow this product. Try again.")
+    } finally {
+      setFollowPending(false)
+    }
+  }
 
   if (offers.length === 0) {
     return (
@@ -32,21 +53,20 @@ export function OfferList({productId, offers, highlightOfferId}: OfferListProps)
   return (
     <div className="space-y-md">
       {isSignedIn ? (
-        <div className="flex justify-end">
+        <div className="flex flex-col items-end gap-1">
           <button
             type="button"
-            onClick={async () => {
-              setFollowed(true)
-              await fetch("/api/saved-searches", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({productId}),
-              })
-            }}
-            className="text-label-md text-primary hover:underline"
+            onClick={handleFollow}
+            disabled={followed || followPending}
+            className="text-label-md text-primary hover:underline disabled:opacity-60"
           >
             {followed ? "Following" : "Follow product"}
           </button>
+          {followError ? (
+            <p role="alert" className="text-label-sm text-error">
+              {followError}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-md">

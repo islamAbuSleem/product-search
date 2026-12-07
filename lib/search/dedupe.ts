@@ -8,6 +8,15 @@ function merchantKey(merchant: string): string {
   return merchant.toLowerCase().trim().replace(/\s+/g, " ")
 }
 
+/** Exact normalized match first, then a conservative containment match. */
+export function titlesMatch(a: string, b: string): boolean {
+  const first = normalizeTitle(a)
+  const second = normalizeTitle(b)
+  if (first === second) return true
+  if (first.length < 6 || second.length < 6) return false
+  return first.includes(second) || second.includes(first)
+}
+
 /**
  * Group deals by normalized title + merchant. Keep the cheapest offer in each
  * group and preserve the exact listing URL that came back from the source.

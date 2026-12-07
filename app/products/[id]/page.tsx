@@ -5,7 +5,7 @@ import {PageShell} from "@/components/layout/page-shell"
 import {EmptyState} from "@/components/EmptyState"
 import {OfferList} from "@/components/OfferList"
 import {Icon} from "@/components/ui/icon"
-import {normalizeTitle} from "@/lib/search/dedupe"
+import {titlesMatch} from "@/lib/search/dedupe"
 import {getStoredDeal, getStoredDeals, getStoredProduct} from "@/lib/search/storage"
 
 export const dynamic = "force-dynamic"
@@ -19,18 +19,10 @@ function formatPrice(value: number): string {
   return `$${value.toFixed(2)}`
 }
 
-function titlesMatch(a: string, b: string): boolean {
-  const first = normalizeTitle(a)
-  const second = normalizeTitle(b)
-  if (first === second) return true
-  if (first.length < 6 || second.length < 6) return false
-  return first.includes(second) || second.includes(first)
-}
-
 export default async function ProductPage({params, searchParams}: PageProps) {
   const {id} = await params
   const {offer: offerParam} = await searchParams
-  const stored = await getStoredProduct(id)
+  const stored = await getStoredProduct(id, {retryOnMiss: true})
 
   if (!stored) {
     return (
@@ -38,8 +30,8 @@ export default async function ProductPage({params, searchParams}: PageProps) {
         <TopNav />
         <PageShell className="space-y-xl">
           <EmptyState
-            title="Product not yet discovered"
-            description="Run a search on the home page to populate the catalog."
+            title="This result expired or was not found. Run the search again."
+            description="Search results are kept for 7 days."
             actionLabel="Go to search"
             actionHref="/"
             iconName="search"

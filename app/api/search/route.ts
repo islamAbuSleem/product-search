@@ -6,7 +6,8 @@ import {z} from "zod"
 import {readClient} from "@/sanity/lib/serverClient"
 import {searchConfigQuery} from "@/sanity/lib/queries/searchConfig"
 import {fetchAllSources} from "@/lib/search/adapters"
-import {dedupeDeals, dedupeProducts} from "@/lib/search/dedupe"
+import {dedupeDeals, dedupeProducts, normalizeTitle, titlesMatch} from "@/lib/search/dedupe"
+import {dealIdForListing, productIdForTitle} from "@/lib/search/ids"
 import {rankDeals, rankProducts} from "@/lib/search/ranking"
 import {SearchResponseSchema, type DealResult, type ProductResult} from "@/lib/search/schema"
 import {SYSTEM_PROMPT} from "@/lib/search/systemPrompt"
@@ -30,17 +31,23 @@ type ResultInput = {
 }
 
 /**
- * Dedupe, assign the stable `deal-<n>` / `product-<n>` ids used by the detail
- * pages, persist every result, and only then let the route respond.
+ * Dedupe, assign content-derived ids used by the detail pages, persist every
+ * result, and only then let the route respond.
  */
 async function finalizeResults(input: ResultInput) {
-  const dealResults = dedupeDeals(input.dealResults).map((deal, index) => ({
-    ...deal,
-    id: `deal-${index}`,
-  }))
-  const productResults = dedupeProducts(input.productResults).map((product, index) => ({
+  const productResults = dedupeProducts(input.productResults).map((product) => ({
     ...product,
-    id: `product-${index}`,
+    id: productIdForTitle(product.title),
+  }))
+  const productIdByTitle = new Map(productResults.map((product) => [normalizeTitle(product.title), product.id]))
+  const findProductId = (title: string) =>
+    productIdByTitle.get(normalizeTitle(title)) ??
+    productResults.find((product) => titlesMatch(product.title, title))?.id
+
+  const dealResults = dedupeDeals(input.dealResults).map((deal) => ({
+    ...deal,
+    id: dealIdForListing(deal.title, deal.merchant),
+    productId: findProductId(deal.title),
   }))
 
   const response = {
@@ -163,8 +170,8 @@ Rank by specificity and return JSON.`
   }
 
   const dealResults = rankDeals(
-    rawListings.map((r, i) => ({
-      id: `deal-${i}`,
+    rawListings.map((r) => ({
+      id: dealIdForListing(r.title, r.site),
       merchant: r.site,
       productLabel: r.title,
       title: r.title,
@@ -187,8 +194,8 @@ Rank by specificity and return JSON.`
     if (!productMap.has(d.title)) productMap.set(d.title, d)
   }
   const productResults = rankProducts(
-    Array.from(productMap.values()).map((d, i) => ({
-      id: `product-${i}`,
+    Array.from(productMap.values()).map((d) => ({
+      id: productIdForTitle(d.title),
       category: "General",
       title: d.title,
       keyFeatures: [d.description.slice(0, 80)],

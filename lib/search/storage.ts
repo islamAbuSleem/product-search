@@ -47,7 +47,15 @@ async function loadBinding(): Promise<KVNamespaceLike | null> {
 }
 
 function getBinding(): Promise<KVNamespaceLike | null> {
-  if (!bindingPromise) bindingPromise = loadBinding()
+  if (!bindingPromise) {
+    bindingPromise = loadBinding().then((kv) => {
+      const isDevelopment = typeof process !== "undefined" && process.env.NODE_ENV === "development"
+      if (!kv && !isDevelopment) {
+        console.error("[storage] DEALS_KV binding is missing; falling back to in-memory storage")
+      }
+      return kv
+    })
+  }
   return bindingPromise
 }
 
@@ -131,9 +139,9 @@ async function pushIndex(key: string, ids: string[], max: number): Promise<void>
 }
 
 /**
- * Persist every validated result under its stable `deal-<n>` / `product-<n>`
- * id before the API response is sent. Indexes are best-effort and only feed
- * the recent-deals and My Searching surfaces.
+ * Persist every validated result under its content-derived id before the API
+ * response is sent. Indexes are best-effort and only feed the recent-deals and
+ * My Searching surfaces.
  */
 export async function recordSearchResults(args: {
   query: string
@@ -141,11 +149,13 @@ export async function recordSearchResults(args: {
   productResults: ProductResult[]
 }): Promise<void> {
   const createdAt = new Date().toISOString()
+  const productIds = new Set(args.productResults.map((p) => p.id))
   const productIdByTitle = new Map(args.productResults.map((p) => [normalizeTitle(p.title), p.id]))
   const offerIdsByProduct = new Map<string, string[]>()
 
   for (const deal of args.dealResults) {
-    const productId = productIdByTitle.get(normalizeTitle(deal.title))
+    const linked = deal.productId && productIds.has(deal.productId) ? deal.productId : undefined
+    const productId = linked ?? productIdByTitle.get(normalizeTitle(deal.title))
     if (!productId) continue
     const offerIds = offerIdsByProduct.get(productId) ?? []
     offerIds.push(deal.id)
@@ -165,11 +175,12 @@ export async function recordSearchResults(args: {
   }
 
   for (const deal of args.dealResults) {
+    const linked = deal.productId && productIds.has(deal.productId) ? deal.productId : undefined
     const stored: StoredDeal = {
       deal,
       query: args.query,
       createdAt,
-      productId: productIdByTitle.get(normalizeTitle(deal.title)),
+      productId: linked ?? productIdByTitle.get(normalizeTitle(deal.title)),
     }
     writes.push(putJson(deal.id, stored))
   }
@@ -182,7 +193,18 @@ export async function recordSearchResults(args: {
   ])
 }
 
-export async function getStoredProduct(id: string): Promise<StoredProduct | null> {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function getStoredProduct(
+  id: string,
+  options: {retryOnMiss?: boolean} = {},
+): Promise<StoredProduct | null> {
+  const found = await getJson<StoredProduct>(id)
+  if (found || !options.retryOnMiss) return found
+  // One short retry covers KV eventual consistency right after a search.
+  await sleep(300)
   return getJson<StoredProduct>(id)
 }
 

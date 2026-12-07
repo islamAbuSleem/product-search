@@ -258,9 +258,12 @@ function HomeInner() {
                     <h3 className="text-title-md text-on-surface mb-md">Deals</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md mb-xl">
                       {sortedDeals(data.dealResults).map((deal) => {
-                        const productMatch = findProductMatch(deal.title, data.productResults)
-                        const productHref = productMatch
-                          ? `/products/${productMatch.id}?offer=${encodeURIComponent(deal.id)}`
+                        const productMatch =
+                          data.productResults.find((product) => product.id === deal.productId) ??
+                          findProductMatch(deal.title, data.productResults)
+                        const linkedProductId = deal.productId ?? productMatch?.id
+                        const productHref = linkedProductId
+                          ? `/products/${linkedProductId}?offer=${encodeURIComponent(deal.id)}`
                           : undefined
                         return (
                           <DealCard
