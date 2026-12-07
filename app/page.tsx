@@ -31,6 +31,14 @@ function descriptionAddsValue(product: ProductResult): boolean {
   return description !== (product.keyFeatures[0] ?? "").trim()
 }
 
+const EXAMPLE_QUERIES = [
+  "wireless earbuds under $50",
+  "gaming laptop under $1000",
+  "noise cancelling headphones",
+  "mechanical keyboard",
+  "4k monitor",
+] as const
+
 type SearchResponse = {
   count: number
   stores: number
@@ -102,6 +110,15 @@ function HomeInner() {
     ranRef.current = trimmed
     router.replace(`/?q=${encodeURIComponent(trimmed)}`)
     await runSearch(trimmed)
+  }
+
+  function runExample(example: string) {
+    if (loading) return
+    setQuery(example)
+    setError(null)
+    ranRef.current = example
+    router.replace(`/?q=${encodeURIComponent(example)}`)
+    void runSearch(example)
   }
 
   async function handleSave() {
@@ -192,6 +209,22 @@ function HomeInner() {
               {trimmedQuery.length === 0 && !loading ? (
                 <p className="text-label-sm text-secondary text-center">Type a product to search</p>
               ) : null}
+              <div className="flex flex-col items-center gap-md">
+                <div className="flex flex-wrap justify-center gap-sm">
+                  {EXAMPLE_QUERIES.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => runExample(example)}
+                      disabled={loading}
+                      className="rounded-full border border-outline-variant bg-surface-container-low px-3 py-1.5 text-label-md text-on-surface-variant hover:border-primary hover:text-primary transition-colors disabled:opacity-60"
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-label-sm text-secondary">Compares prices across stores via Google Shopping</p>
+              </div>
             </form>
             {error ? <p className="text-body-md text-error mt-md text-center">{error}</p> : null}
           </div>
