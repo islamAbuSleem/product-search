@@ -26,9 +26,13 @@ function findProductMatch(dealTitle: string, products: ProductResult[]): Product
 }
 
 function descriptionAddsValue(product: ProductResult): boolean {
-  const description = product.description.trim()
+  const description = normalizeTitle(product.description)
   if (!description) return false
-  return description !== (product.keyFeatures[0] ?? "").trim()
+  if (description === normalizeTitle(product.title)) return false
+  return !product.keyFeatures.some((feature) => {
+    const key = normalizeTitle(feature)
+    return key.length > 0 && (key === description || key.includes(description))
+  })
 }
 
 const EXAMPLE_QUERIES = [

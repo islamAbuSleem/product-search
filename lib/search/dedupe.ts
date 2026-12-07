@@ -32,21 +32,48 @@ export function dedupeDeals<T extends DealResult>(deals: T[]): T[] {
 }
 
 /** Group products by normalized title and merge useful fields from duplicates. */
+function featureKey(value: string): string {
+  return normalizeTitle(value).replace(/[.!?]+$/, "")
+}
+
+/**
+ * Normalize features against each other and against the description, so the
+ * same sentence never appears twice on a product card.
+ */
+function cleanFeatures(features: string[], description: string): string[] {
+  const seen = new Set<string>()
+  const descriptionKey = featureKey(description)
+  const cleaned: string[] = []
+  for (const feature of features) {
+    const trimmed = feature.trim()
+    if (!trimmed) continue
+    const key = featureKey(trimmed)
+    if (!key || seen.has(key)) continue
+    if (descriptionKey && descriptionKey.includes(key)) continue
+    seen.add(key)
+    cleaned.push(trimmed)
+  }
+  return cleaned.slice(0, 5)
+}
+
 export function dedupeProducts<T extends ProductResult>(products: T[]): T[] {
   const byTitle = new Map<string, T>()
   for (const product of products) {
     const key = normalizeTitle(product.title)
     const current = byTitle.get(key)
     if (!current) {
-      byTitle.set(key, {...product, keyFeatures: [...product.keyFeatures]})
+      byTitle.set(key, {
+        ...product,
+        keyFeatures: cleanFeatures(product.keyFeatures, product.description),
+      })
       continue
     }
     if (!current.thumbnail && product.thumbnail) current.thumbnail = product.thumbnail
-    const features = new Set(current.keyFeatures.filter(Boolean))
-    for (const feature of product.keyFeatures) {
-      if (feature) features.add(feature)
-    }
-    current.keyFeatures = [...features].slice(0, 5)
+    if (product.description.length > current.description.length) current.description = product.description
+    current.keyFeatures = cleanFeatures(
+      [...current.keyFeatures, ...product.keyFeatures],
+      current.description,
+    )
   }
   return [...byTitle.values()]
 }
