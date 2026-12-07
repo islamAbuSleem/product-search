@@ -215,8 +215,9 @@ export async function getImmersiveCache(dealId: string): Promise<ImmersiveCacheE
 export async function setImmersiveCache(
   dealId: string,
   entry: ImmersiveCacheEntry,
+  options: {ttlSeconds?: number} = {},
 ): Promise<void> {
-  await putJson(`${IMMERSIVE_PREFIX}${dealId}`, entry)
+  await putJson(`${IMMERSIVE_PREFIX}${dealId}`, entry, options.ttlSeconds)
 }
 
 /**

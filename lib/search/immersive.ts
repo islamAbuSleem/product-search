@@ -2,6 +2,7 @@ import type {DealResult} from "./schema"
 import {consumeImmersiveCall, getImmersiveCache, setImmersiveCache} from "./storage"
 
 const TIMEOUT_MS = 5000
+const FAILURE_TTL_SECONDS = 60 * 10
 
 function merchantKey(name: string): string {
   return name
@@ -18,6 +19,19 @@ function httpUrl(value: unknown): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * Failed lookups (non-OK response, timeout, or throw) are cached briefly so a
+ * broken token is retried soon instead of on every request. Successful
+ * lookups keep the default 7-day cache.
+ */
+async function cacheFailure(deal: DealResult): Promise<void> {
+  await setImmersiveCache(
+    deal.id,
+    {directUrl: null, merchant: deal.merchant, fetchedAt: new Date().toISOString()},
+    {ttlSeconds: FAILURE_TTL_SECONDS},
+  )
 }
 
 /**
@@ -50,7 +64,10 @@ export async function resolveDirectMerchantUrl(deal: DealResult): Promise<string
       signal: controller.signal,
       cache: "no-store",
     })
-    if (!response.ok) return undefined
+    if (!response.ok) {
+      await cacheFailure(deal)
+      return undefined
+    }
 
     const data = (await response.json()) as {
       product_results?: {stores?: Array<{name?: string; link?: string}>}
@@ -69,6 +86,7 @@ export async function resolveDirectMerchantUrl(deal: DealResult): Promise<string
 
     return directUrl
   } catch (error) {
+    await cacheFailure(deal)
     console.error("[immersive] lookup failed:", error instanceof Error ? error.message : "unknown error")
     return undefined
   } finally {
