@@ -1,7 +1,9 @@
 "use client"
 
-import {useState} from "react"
+import {useEffect, useRef, useState, Suspense} from "react"
 import {SignInButton, useUser} from "@clerk/nextjs"
+import {useSearchParams, useRouter} from "next/navigation"
+import ReactMarkdown from "react-markdown"
 import {TopNav} from "@/components/layout/top-nav"
 import {Footer} from "@/components/layout/footer"
 import {PageShell} from "@/components/layout/page-shell"
@@ -11,7 +13,24 @@ import {Input} from "@/components/ui/input"
 import {Toggle} from "@/components/ui/toggle"
 import {Icon} from "@/components/ui/icon"
 import {Select} from "@/components/ui/select"
+import {normalizeTitle} from "@/lib/search/dedupe"
 import type {DealResult, ProductResult} from "@/lib/search/schema"
+
+function findProductMatch(dealTitle: string, products: ProductResult[]): ProductResult | undefined {
+  const title = normalizeTitle(dealTitle)
+  const exact = products.find((product) => normalizeTitle(product.title) === title)
+  if (exact) return exact
+  return products.find((product) => {
+    const candidate = normalizeTitle(product.title)
+    return candidate.length >= 6 && (title.includes(candidate) || candidate.includes(title))
+  })
+}
+
+function descriptionAddsValue(product: ProductResult): boolean {
+  const description = product.description.trim()
+  if (!description) return false
+  return description !== (product.keyFeatures[0] ?? "").trim()
+}
 
 type SearchResponse = {
   count: number
@@ -21,22 +40,31 @@ type SearchResponse = {
   reply?: string
 }
 
-export default function Home() {
+function HomeInner() {
   const {isSignedIn} = useUser()
-  const [query, setQuery] = useState("")
+  const params = useSearchParams()
+  const router = useRouter()
+  const initialQ = params?.get("q") ?? ""
+  const [query, setQuery] = useState(initialQ)
+  const [submittedQuery, setSubmittedQuery] = useState(initialQ)
   const [sortBy, setSortBy] = useState("Ranked Value")
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(Boolean(initialQ))
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<SearchResponse | null>(null)
   const [saved, setSaved] = useState(false)
+  const ranRef = useRef<string>("")
 
-  async function handleSearch(e?: React.FormEvent) {
-    e?.preventDefault()
-    const trimmed = query.trim()
-    if (trimmed.length < 2) {
-      setError("Enter at least 2 characters")
-      return
+  useEffect(() => {
+    const q = initialQ
+    if (q && ranRef.current !== q) {
+      ranRef.current = q
+      setSubmittedQuery(q)
+      void runSearch(q)
     }
+  }, [initialQ])
+
+  async function runSearch(q: string) {
+    setSubmittedQuery(q)
     setLoading(true)
     setError(null)
     setData(null)
@@ -45,19 +73,36 @@ export default function Home() {
       const res = await fetch("/api/search", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({query: trimmed}),
+        body: JSON.stringify({query: q}),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error ?? "Search failed")
       setData(json)
-      if (typeof window !== "undefined" && (window as unknown as {posthog?: {capture: (e: string, p?: unknown) => void}}).posthog) {
-        ;(window as unknown as {posthog: {capture: (e: string, p?: unknown) => void}}).posthog.capture("search_performed", {query: trimmed})
+      if (typeof window !== "undefined") {
+        const ph = (window as unknown as {posthog?: {capture: (e: string, p?: unknown) => void}}).posthog
+        ph?.capture("search_performed", {query: q, count: json.count})
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed")
     } finally {
       setLoading(false)
     }
+  }
+
+  async function handleSearch(e?: React.FormEvent) {
+    e?.preventDefault()
+    const trimmed = query.trim()
+    if (!trimmed) {
+      setError("Type a product to search")
+      return
+    }
+    if (trimmed.length < 2) {
+      setError("Enter at least 2 characters")
+      return
+    }
+    ranRef.current = trimmed
+    router.replace(`/?q=${encodeURIComponent(trimmed)}`)
+    await runSearch(trimmed)
   }
 
   async function handleSave() {
@@ -79,18 +124,26 @@ export default function Home() {
   }
 
   async function handleFollow(productId: string) {
+    if (!isSignedIn) return
     try {
       await fetch("/api/saved-searches", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({productId}),
       })
-      if (typeof window !== "undefined" && (window as unknown as {posthog?: {capture: (e: string, p?: unknown) => void}}).posthog) {
-        ;(window as unknown as {posthog: {capture: (e: string, p?: unknown) => void}}).posthog.capture("product_followed", {productId})
+      if (typeof window !== "undefined") {
+        const ph = (window as unknown as {posthog?: {capture: (e: string, p?: unknown) => void}}).posthog
+        ph?.capture("product_followed", {productId})
       }
     } catch {
       // silent
     }
+  }
+
+  function trackDealClick(deal: DealResult) {
+    if (typeof window === "undefined") return
+    const ph = (window as unknown as {posthog?: {capture: (e: string, p?: unknown) => void}}).posthog
+    ph?.capture("deal_click_out", {dealId: deal.id, merchant: deal.merchant, url: deal.url})
   }
 
   function sortedDeals(deals: DealResult[]) {
@@ -106,6 +159,7 @@ export default function Home() {
   }
 
   const hasResults = data && (data.dealResults.length > 0 || data.productResults.length > 0)
+  const trimmedQuery = query.trim()
 
   return (
     <>
@@ -131,11 +185,14 @@ export default function Home() {
                   onChange={(e) => setQuery(e.target.value)}
                 />
                 <div className="absolute right-sm z-10">
-                  <Button type="submit" disabled={loading}>
+                  <Button type="submit" disabled={loading || trimmedQuery.length === 0}>
                     {loading ? "Mining..." : "Mine Data"}
                   </Button>
                 </div>
               </div>
+              {trimmedQuery.length === 0 && !loading ? (
+                <p className="text-label-sm text-secondary text-center">Type a product to search</p>
+              ) : null}
               <div className="flex flex-wrap gap-md items-center justify-center pt-md border-t border-outline-variant">
                 <Toggle label="Deep Search" />
                 <Toggle label="Global Sources" defaultChecked />
@@ -160,7 +217,7 @@ export default function Home() {
                   {hasResults ? `Found ${data.count} results across ${data.stores} stores` : "No results"}
                 </p>
                 <h2 className="text-headline-md text-on-surface">
-                  {hasResults ? `“${query}”` : `No matches for “${query}”`}
+                  {hasResults ? `${submittedQuery}` : `No matches for ${submittedQuery}`}
                 </h2>
               </div>
               <div className="flex items-center gap-sm">
@@ -200,26 +257,30 @@ export default function Home() {
                   <>
                     <h3 className="text-title-md text-on-surface mb-md">Deals</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md mb-xl">
-                      {sortedDeals(data.dealResults).map((deal) => (
-                        <div key={deal.id} className="relative">
+                      {sortedDeals(data.dealResults).map((deal) => {
+                        const productMatch =
+                          data.productResults.find((product) => product.id === deal.productId) ??
+                          findProductMatch(deal.title, data.productResults)
+                        const linkedProductId = deal.productId ?? productMatch?.id
+                        const productHref = linkedProductId
+                          ? `/products/${linkedProductId}?offer=${encodeURIComponent(deal.id)}`
+                          : undefined
+                        return (
                           <DealCard
+                            key={deal.id}
                             merchant={deal.merchant}
                             title={deal.title}
                             imageUrl={deal.thumbnail}
                             price={`$${deal.price.toFixed(2)}`}
                             originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
                             dropLabel={deal.discountAmount}
-                            href={deal.url}
+                            dealUrl={deal.url}
+                            productHref={productHref}
+                            onDealClick={() => trackDealClick(deal)}
+                            onFollow={isSignedIn && productMatch ? () => handleFollow(productMatch.id) : undefined}
                           />
-                          <button
-                            type="button"
-                            onClick={() => handleFollow(deal.id)}
-                            className="absolute bottom-14 right-3 text-label-sm text-primary hover:underline bg-surface-container-lowest/90 px-2 py-1 rounded-sm"
-                          >
-                            Follow
-                          </button>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   </>
                 ) : null}
@@ -229,22 +290,44 @@ export default function Home() {
                     <h3 className="text-title-md text-on-surface mb-md">Products</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
                       {data.productResults.map((product) => (
-                        <div key={product.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-md">
-                          <div className="text-label-sm text-secondary mb-1">{product.category}</div>
-                          <h4 className="text-title-md text-on-surface mb-1">{product.title}</h4>
-                          <ul className="list-disc list-inside text-body-md text-on-surface-variant mb-2">
-                            {product.keyFeatures.map((f) => (
-                              <li key={f}>{f}</li>
-                            ))}
-                          </ul>
-                          <p className="text-body-md text-on-surface-variant mb-3">{product.description}</p>
-                          <div className="flex gap-2">
-                            <Button variant="primary" onClick={() => handleFollow(product.id)}>Follow</Button>
+                        <div
+                          key={product.id}
+                          className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col"
+                        >
+                          <div className="h-48 bg-surface-container-low border-b border-outline-variant flex items-center justify-center p-4 overflow-hidden">
                             {product.thumbnail ? (
-                              <a href={product.thumbnail} target="_blank" rel="noreferrer" className="text-label-md text-primary hover:underline inline-flex items-center gap-1">
-                                View <Icon name="open_in_new" size={14} />
-                              </a>
+                              <img
+                                alt={product.title}
+                                src={product.thumbnail}
+                                className="max-h-full max-w-full object-contain mix-blend-multiply"
+                              />
+                            ) : (
+                              <Icon name="image" size={48} className="text-outline" />
+                            )}
+                          </div>
+                          <div className="p-md flex flex-col flex-1">
+                            <div className="text-label-sm text-secondary mb-1">{product.category}</div>
+                            <h4 className="text-title-md text-on-surface mb-1">{product.title}</h4>
+                            <ul className="list-disc list-inside text-body-md text-on-surface-variant mb-2">
+                              {product.keyFeatures.map((f) => (
+                                <li key={f}>{f}</li>
+                              ))}
+                            </ul>
+                            {descriptionAddsValue(product) ? (
+                              <p className="text-body-md text-on-surface-variant mb-3">{product.description}</p>
                             ) : null}
+                            <div className="flex gap-2 mt-auto">
+                              {isSignedIn ? (
+                                <Button variant="primary" onClick={() => handleFollow(product.id)}>Follow</Button>
+                              ) : (
+                                <SignInButton mode="modal">
+                                  <Button variant="primary">Follow</Button>
+                                </SignInButton>
+                              )}
+                              <a href={`/products/${product.id}`} className="text-label-md text-primary hover:underline inline-flex items-center gap-1">
+                                View product <Icon name="arrow_forward" size={14} />
+                              </a>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -254,7 +337,9 @@ export default function Home() {
 
                 {data.reply ? (
                   <div className="mt-xl bg-surface-container-low rounded-lg p-md border border-outline-variant">
-                    <div className="prose prose-sm max-w-none text-body-md text-on-surface" dangerouslySetInnerHTML={{__html: data.reply}} />
+                    <div className="prose prose-sm max-w-none text-body-md text-on-surface">
+                      <ReactMarkdown>{data.reply}</ReactMarkdown>
+                    </div>
                   </div>
                 ) : null}
               </>
@@ -264,5 +349,13 @@ export default function Home() {
       </PageShell>
       <Footer />
     </>
+  )
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeInner />
+    </Suspense>
   )
 }

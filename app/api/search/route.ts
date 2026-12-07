@@ -6,9 +6,12 @@ import {z} from "zod"
 import {readClient} from "@/sanity/lib/serverClient"
 import {searchConfigQuery} from "@/sanity/lib/queries/searchConfig"
 import {fetchAllSources} from "@/lib/search/adapters"
+import {dedupeDeals, dedupeProducts, normalizeTitle, titlesMatch} from "@/lib/search/dedupe"
+import {dealIdForListing, productIdForTitle} from "@/lib/search/ids"
 import {rankDeals, rankProducts} from "@/lib/search/ranking"
-import {SearchResponseSchema} from "@/lib/search/schema"
+import {SearchResponseSchema, type DealResult, type ProductResult} from "@/lib/search/schema"
 import {SYSTEM_PROMPT} from "@/lib/search/systemPrompt"
+import {recordSearchResults} from "@/lib/search/storage"
 
 export const runtime = "nodejs"
 
@@ -18,6 +21,52 @@ const BodySchema = z.object({
 
 function toSnippet(title: string, price: number, site: string, url: string): string {
   return `${title} — ${site} — $${price} — ${url}`.slice(0, 200)
+}
+
+type ResultInput = {
+  query: string
+  dealResults: DealResult[]
+  productResults: ProductResult[]
+  reply?: string
+}
+
+/**
+ * Dedupe, assign content-derived ids used by the detail pages, persist every
+ * result, and only then let the route respond.
+ */
+async function finalizeResults(input: ResultInput) {
+  const productResults = dedupeProducts(input.productResults).map((product) => ({
+    ...product,
+    id: productIdForTitle(product.title),
+  }))
+  const productIdByTitle = new Map(productResults.map((product) => [normalizeTitle(product.title), product.id]))
+  const findProductId = (title: string) =>
+    productIdByTitle.get(normalizeTitle(title)) ??
+    productResults.find((product) => titlesMatch(product.title, title))?.id
+
+  const dealResults = dedupeDeals(input.dealResults).map((deal) => ({
+    ...deal,
+    id: dealIdForListing(deal.title, deal.merchant),
+    productId: findProductId(deal.title),
+  }))
+
+  const response = {
+    count: dealResults.length + productResults.length,
+    stores: new Set(dealResults.map((deal) => deal.merchant)).size,
+    dealResults,
+    productResults,
+    ...(input.reply ? {reply: input.reply} : {}),
+  }
+
+  const validated = SearchResponseSchema.parse(response)
+
+  await recordSearchResults({
+    query: input.query,
+    dealResults: validated.dealResults,
+    productResults: validated.productResults,
+  })
+
+  return validated
 }
 
 export async function POST(request: Request) {
@@ -109,19 +158,20 @@ Rank by specificity and return JSON.`
         }
       })
       if (groundedDeals.every(Boolean)) {
-        const filteredDeals = groundedDeals as typeof validated.data.dealResults
-        return Response.json({
-          ...validated.data,
-          dealResults: rankDeals(filteredDeals, query),
-          productResults: validated.data.productResults,
+        const finalized = await finalizeResults({
+          query,
+          dealResults: rankDeals(groundedDeals as DealResult[], query),
+          productResults: rankProducts(validated.data.productResults, query),
+          reply: validated.data.reply,
         })
+        return Response.json(finalized)
       }
     }
   }
 
   const dealResults = rankDeals(
-    rawListings.map((r, i) => ({
-      id: `deal-${i}`,
+    rawListings.map((r) => ({
+      id: dealIdForListing(r.title, r.site),
       merchant: r.site,
       productLabel: r.title,
       title: r.title,
@@ -144,8 +194,8 @@ Rank by specificity and return JSON.`
     if (!productMap.has(d.title)) productMap.set(d.title, d)
   }
   const productResults = rankProducts(
-    Array.from(productMap.values()).map((d, i) => ({
-      id: `product-${i}`,
+    Array.from(productMap.values()).map((d) => ({
+      id: productIdForTitle(d.title),
       category: "General",
       title: d.title,
       keyFeatures: [d.description.slice(0, 80)],
@@ -155,15 +205,6 @@ Rank by specificity and return JSON.`
     query,
   )
 
-  const stores = new Set(rawListings.map((r) => r.site)).size
-
-  const fallback = {
-    count: dealResults.length + productResults.length,
-    stores,
-    dealResults,
-    productResults,
-  }
-
-  const validatedFallback = SearchResponseSchema.parse(fallback)
-  return Response.json(validatedFallback)
+  const finalized = await finalizeResults({query, dealResults, productResults})
+  return Response.json(finalized)
 }

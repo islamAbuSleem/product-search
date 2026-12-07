@@ -15,13 +15,6 @@
 export declare const internalGroqTypeReferenceTo: unique symbol;
 
 // Source: schema.json
-export type ProductReference = {
-  _ref: string;
-  _type: "reference";
-  _weak?: boolean;
-  [internalGroqTypeReferenceTo]?: "product";
-};
-
 export type TrackedSearch = {
   _id: string;
   _type: "trackedSearch";
@@ -35,11 +28,7 @@ export type TrackedSearch = {
     _type: "savedSearch";
     _key: string;
   }>;
-  followedProducts?: Array<
-    {
-      _key: string;
-    } & ProductReference
-  >;
+  followedProductIds?: Array<string>;
 };
 
 export type SearchConfig = {
@@ -228,7 +217,6 @@ export type Geopoint = {
 };
 
 export type AllSanitySchemaTypes =
-  | ProductReference
   | TrackedSearch
   | SearchConfig
   | SanityImageAssetReference

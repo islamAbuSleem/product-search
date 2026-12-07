@@ -2,6 +2,7 @@ import {z} from "zod"
 
 export const DealResultSchema = z.object({
   id: z.string(),
+  productId: z.string().optional(),
   merchant: z.string(),
   merchantIcon: z.string().optional(),
   productLabel: z.string(),
