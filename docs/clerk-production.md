@@ -63,9 +63,10 @@ wrangler secret put CLERK_SECRET_KEY
 Paste the `sk_live_` value when prompted. In the Cloudflare dashboard this is
 **Workers & Pages -> product-search -> Settings -> Variables and Secrets**, where
 the value must be an encrypted secret, not a plain-text variable. If you deploy
-with `cf deploy --secrets-file`, put the secret in that file instead.
+with a secrets file, put the secret there instead, then run
+`npm run deploy:vinext` or `wrangler deploy`.
 
-## 4. Check redirect URLs and allowed origins
+## 4. Check the production domain and paths
 
 `.env.example` already uses the correct relative paths:
 
@@ -78,11 +79,10 @@ NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/
 
 In the Clerk dashboard for the production instance:
 
-1. Set the home URL to `https://your-domain.com`.
-2. Add `https://your-domain.com` to allowed origins.
-3. Add `https://your-domain.com/sign-in`, `https://your-domain.com/sign-up`,
-   and `https://your-domain.com/` to allowed redirect URLs.
-4. Keep the sign-in and sign-up paths matching the env values above.
+1. Open the **Domains** page and confirm the home URL is the production domain
+   (`https://your-domain.com`).
+2. Open the **Paths** page and confirm the sign-in path is `/sign-in` and the
+   sign-up path is `/sign-up`, matching the env values above.
 
 ## 5. Redeploy
 
@@ -90,7 +90,7 @@ Rebuild with the production publishable key in the environment, then deploy:
 
 ```bash
 npm run build:vinext
-npx cf deploy
+npm run deploy:vinext
 ```
 
 If you deploy with Wrangler directly, run `wrangler deploy` instead. A rebuild is
