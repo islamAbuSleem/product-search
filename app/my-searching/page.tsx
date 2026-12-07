@@ -5,7 +5,7 @@ import {PageShell} from "@/components/layout/page-shell"
 import {EmptyState} from "@/components/EmptyState"
 import {SearchChips} from "@/components/SearchChips"
 import {serverClient} from "@/sanity/lib/serverClient"
-import {getProduct} from "@/lib/search/recentCache"
+import {getStoredProduct, type StoredProduct} from "@/lib/search/storage"
 import {Icon} from "@/components/ui/icon"
 import Link from "next/link"
 
@@ -23,7 +23,9 @@ export default async function MySearchingPage() {
     .map((s) => s.query)
     .filter((q): q is string => typeof q === "string" && q.length > 0)
   const followed = (doc?.followedProductIds ?? []).filter((id): id is string => typeof id === "string" && id.length > 0)
-  const products = followed.map((id) => ({id, product: getProduct(id)})).filter((p) => p.product)
+  const products = (
+    await Promise.all(followed.map(async (id) => ({id, stored: await getStoredProduct(id)})))
+  ).filter((item): item is {id: string; stored: StoredProduct} => item.stored !== null)
 
   return (
     <>
@@ -66,15 +68,15 @@ export default async function MySearchingPage() {
               />
             ) : (
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-md">
-                {products.map(({id, product}) => (
+                {products.map(({id, stored}) => (
                   <li key={id}>
                     <Link
                       href={`/products/${id}`}
                       className="block bg-surface-container-lowest border border-outline-variant rounded-lg p-md hover:border-primary transition-colors"
                     >
-                      <p className="text-label-sm text-secondary mb-1">{product?.category}</p>
-                      <p className="text-title-md text-on-surface mb-1">{product?.title}</p>
-                      <p className="text-body-md text-on-surface-variant line-clamp-2">{product?.description}</p>
+                      <p className="text-label-sm text-secondary mb-1">{stored.product.category}</p>
+                      <p className="text-title-md text-on-surface mb-1">{stored.product.title}</p>
+                      <p className="text-body-md text-on-surface-variant line-clamp-2">{stored.product.description}</p>
                     </Link>
                   </li>
                 ))}

@@ -6,10 +6,11 @@ import {z} from "zod"
 import {readClient} from "@/sanity/lib/serverClient"
 import {searchConfigQuery} from "@/sanity/lib/queries/searchConfig"
 import {fetchAllSources} from "@/lib/search/adapters"
+import {dedupeDeals, dedupeProducts} from "@/lib/search/dedupe"
 import {rankDeals, rankProducts} from "@/lib/search/ranking"
-import {SearchResponseSchema} from "@/lib/search/schema"
+import {SearchResponseSchema, type DealResult, type ProductResult} from "@/lib/search/schema"
 import {SYSTEM_PROMPT} from "@/lib/search/systemPrompt"
-import {recordSearch} from "@/lib/search/recentCache"
+import {recordSearchResults} from "@/lib/search/storage"
 
 export const runtime = "nodejs"
 
@@ -19,6 +20,46 @@ const BodySchema = z.object({
 
 function toSnippet(title: string, price: number, site: string, url: string): string {
   return `${title} — ${site} — $${price} — ${url}`.slice(0, 200)
+}
+
+type ResultInput = {
+  query: string
+  dealResults: DealResult[]
+  productResults: ProductResult[]
+  reply?: string
+}
+
+/**
+ * Dedupe, assign the stable `deal-<n>` / `product-<n>` ids used by the detail
+ * pages, persist every result, and only then let the route respond.
+ */
+async function finalizeResults(input: ResultInput) {
+  const dealResults = dedupeDeals(input.dealResults).map((deal, index) => ({
+    ...deal,
+    id: `deal-${index}`,
+  }))
+  const productResults = dedupeProducts(input.productResults).map((product, index) => ({
+    ...product,
+    id: `product-${index}`,
+  }))
+
+  const response = {
+    count: dealResults.length + productResults.length,
+    stores: new Set(dealResults.map((deal) => deal.merchant)).size,
+    dealResults,
+    productResults,
+    ...(input.reply ? {reply: input.reply} : {}),
+  }
+
+  const validated = SearchResponseSchema.parse(response)
+
+  await recordSearchResults({
+    query: input.query,
+    dealResults: validated.dealResults,
+    productResults: validated.productResults,
+  })
+
+  return validated
 }
 
 export async function POST(request: Request) {
@@ -110,18 +151,13 @@ Rank by specificity and return JSON.`
         }
       })
       if (groundedDeals.every(Boolean)) {
-        const filteredDeals = groundedDeals as typeof validated.data.dealResults
-        const responseBody = {
-          ...validated.data,
-          dealResults: rankDeals(filteredDeals, query),
-          productResults: validated.data.productResults,
-        }
-        recordSearch({
+        const finalized = await finalizeResults({
           query,
-          dealResults: responseBody.dealResults,
-          productResults: responseBody.productResults,
+          dealResults: rankDeals(groundedDeals as DealResult[], query),
+          productResults: rankProducts(validated.data.productResults, query),
+          reply: validated.data.reply,
         })
-        return Response.json(responseBody)
+        return Response.json(finalized)
       }
     }
   }
@@ -162,20 +198,6 @@ Rank by specificity and return JSON.`
     query,
   )
 
-  const stores = new Set(rawListings.map((r) => r.site)).size
-
-  const fallback = {
-    count: dealResults.length + productResults.length,
-    stores,
-    dealResults,
-    productResults,
-  }
-
-  const validatedFallback = SearchResponseSchema.parse(fallback)
-  recordSearch({
-    query,
-    dealResults: validatedFallback.dealResults,
-    productResults: validatedFallback.productResults,
-  })
-  return Response.json(validatedFallback)
+  const finalized = await finalizeResults({query, dealResults, productResults})
+  return Response.json(finalized)
 }

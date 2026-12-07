@@ -13,7 +13,24 @@ import {Input} from "@/components/ui/input"
 import {Toggle} from "@/components/ui/toggle"
 import {Icon} from "@/components/ui/icon"
 import {Select} from "@/components/ui/select"
+import {normalizeTitle} from "@/lib/search/dedupe"
 import type {DealResult, ProductResult} from "@/lib/search/schema"
+
+function findProductMatch(dealTitle: string, products: ProductResult[]): ProductResult | undefined {
+  const title = normalizeTitle(dealTitle)
+  const exact = products.find((product) => normalizeTitle(product.title) === title)
+  if (exact) return exact
+  return products.find((product) => {
+    const candidate = normalizeTitle(product.title)
+    return candidate.length >= 6 && (title.includes(candidate) || candidate.includes(title))
+  })
+}
+
+function descriptionAddsValue(product: ProductResult): boolean {
+  const description = product.description.trim()
+  if (!description) return false
+  return description !== (product.keyFeatures[0] ?? "").trim()
+}
 
 type SearchResponse = {
   count: number
@@ -75,10 +92,15 @@ function HomeInner() {
   async function handleSearch(e?: React.FormEvent) {
     e?.preventDefault()
     const trimmed = query.trim()
+    if (!trimmed) {
+      setError("Type a product to search")
+      return
+    }
     if (trimmed.length < 2) {
       setError("Enter at least 2 characters")
       return
     }
+    ranRef.current = trimmed
     router.replace(`/?q=${encodeURIComponent(trimmed)}`)
     await runSearch(trimmed)
   }
@@ -137,6 +159,7 @@ function HomeInner() {
   }
 
   const hasResults = data && (data.dealResults.length > 0 || data.productResults.length > 0)
+  const trimmedQuery = query.trim()
 
   return (
     <>
@@ -162,11 +185,14 @@ function HomeInner() {
                   onChange={(e) => setQuery(e.target.value)}
                 />
                 <div className="absolute right-sm z-10">
-                  <Button type="submit" disabled={loading}>
+                  <Button type="submit" disabled={loading || trimmedQuery.length === 0}>
                     {loading ? "Mining..." : "Mine Data"}
                   </Button>
                 </div>
               </div>
+              {trimmedQuery.length === 0 && !loading ? (
+                <p className="text-label-sm text-secondary text-center">Type a product to search</p>
+              ) : null}
               <div className="flex flex-wrap gap-md items-center justify-center pt-md border-t border-outline-variant">
                 <Toggle label="Deep Search" />
                 <Toggle label="Global Sources" defaultChecked />
@@ -232,38 +258,24 @@ function HomeInner() {
                     <h3 className="text-title-md text-on-surface mb-md">Deals</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md mb-xl">
                       {sortedDeals(data.dealResults).map((deal) => {
-                        const productMatch = data.productResults.find((p) => p.title === deal.title)
-                        const productId = productMatch?.id ?? ""
+                        const productMatch = findProductMatch(deal.title, data.productResults)
+                        const productHref = productMatch
+                          ? `/products/${productMatch.id}?offer=${encodeURIComponent(deal.id)}`
+                          : undefined
                         return (
-                          <div key={deal.id} className="relative">
-                            <DealCard
-                              merchant={deal.merchant}
-                              title={deal.title}
-                              imageUrl={deal.thumbnail}
-                              price={`$${deal.price.toFixed(2)}`}
-                              originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
-                              dropLabel={deal.discountAmount}
-                              href={productId ? `/products/${productId}?offer=${encodeURIComponent(deal.id)}` : deal.url}
-                            />
-                            {productId ? (
-                              <a
-                                href={`/products/${productId}?offer=${encodeURIComponent(deal.id)}`}
-                                onClick={() => trackDealClick(deal)}
-                                className="absolute bottom-14 right-3 text-label-sm text-primary hover:underline bg-surface-container-lowest/90 px-2 py-1 rounded-sm"
-                              >
-                                View product
-                              </a>
-                            ) : null}
-                            {isSignedIn && productId ? (
-                              <button
-                                type="button"
-                                onClick={() => handleFollow(productId)}
-                                className="absolute top-3 right-3 text-label-sm text-primary hover:underline bg-surface-container-lowest/90 px-2 py-1 rounded-sm"
-                              >
-                                Follow
-                              </button>
-                            ) : null}
-                          </div>
+                          <DealCard
+                            key={deal.id}
+                            merchant={deal.merchant}
+                            title={deal.title}
+                            imageUrl={deal.thumbnail}
+                            price={`$${deal.price.toFixed(2)}`}
+                            originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
+                            dropLabel={deal.discountAmount}
+                            dealUrl={deal.url}
+                            productHref={productHref}
+                            onDealClick={() => trackDealClick(deal)}
+                            onFollow={isSignedIn && productMatch ? () => handleFollow(productMatch.id) : undefined}
+                          />
                         )
                       })}
                     </div>
@@ -275,26 +287,44 @@ function HomeInner() {
                     <h3 className="text-title-md text-on-surface mb-md">Products</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
                       {data.productResults.map((product) => (
-                        <div key={product.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-md">
-                          <div className="text-label-sm text-secondary mb-1">{product.category}</div>
-                          <h4 className="text-title-md text-on-surface mb-1">{product.title}</h4>
-                          <ul className="list-disc list-inside text-body-md text-on-surface-variant mb-2">
-                            {product.keyFeatures.map((f) => (
-                              <li key={f}>{f}</li>
-                            ))}
-                          </ul>
-                          <p className="text-body-md text-on-surface-variant mb-3">{product.description}</p>
-                          <div className="flex gap-2">
-                            {isSignedIn ? (
-                              <Button variant="primary" onClick={() => handleFollow(product.id)}>Follow</Button>
+                        <div
+                          key={product.id}
+                          className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col"
+                        >
+                          <div className="h-48 bg-surface-container-low border-b border-outline-variant flex items-center justify-center p-4 overflow-hidden">
+                            {product.thumbnail ? (
+                              <img
+                                alt={product.title}
+                                src={product.thumbnail}
+                                className="max-h-full max-w-full object-contain mix-blend-multiply"
+                              />
                             ) : (
-                              <SignInButton mode="modal">
-                                <Button variant="primary">Follow</Button>
-                              </SignInButton>
+                              <Icon name="image" size={48} className="text-outline" />
                             )}
-                            <a href={`/products/${product.id}`} className="text-label-md text-primary hover:underline inline-flex items-center gap-1">
-                              View product <Icon name="arrow_forward" size={14} />
-                            </a>
+                          </div>
+                          <div className="p-md flex flex-col flex-1">
+                            <div className="text-label-sm text-secondary mb-1">{product.category}</div>
+                            <h4 className="text-title-md text-on-surface mb-1">{product.title}</h4>
+                            <ul className="list-disc list-inside text-body-md text-on-surface-variant mb-2">
+                              {product.keyFeatures.map((f) => (
+                                <li key={f}>{f}</li>
+                              ))}
+                            </ul>
+                            {descriptionAddsValue(product) ? (
+                              <p className="text-body-md text-on-surface-variant mb-3">{product.description}</p>
+                            ) : null}
+                            <div className="flex gap-2 mt-auto">
+                              {isSignedIn ? (
+                                <Button variant="primary" onClick={() => handleFollow(product.id)}>Follow</Button>
+                              ) : (
+                                <SignInButton mode="modal">
+                                  <Button variant="primary">Follow</Button>
+                                </SignInButton>
+                              )}
+                              <a href={`/products/${product.id}`} className="text-label-md text-primary hover:underline inline-flex items-center gap-1">
+                                View product <Icon name="arrow_forward" size={14} />
+                              </a>
+                            </div>
                           </div>
                         </div>
                       ))}

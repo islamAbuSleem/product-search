@@ -6,7 +6,7 @@ import {EmptyState} from "@/components/EmptyState"
 import {DealCard} from "@/components/deal-card"
 import {Icon} from "@/components/ui/icon"
 import {getMerchant} from "@/lib/search/merchants"
-import {listRecentDealsByMerchant} from "@/lib/search/recentCache"
+import {listRecentDealsByMerchant} from "@/lib/search/storage"
 
 export const dynamic = "force-dynamic"
 
@@ -17,7 +17,7 @@ export default async function MerchantPage({params}: PageProps) {
   const merchant = getMerchant(site)
   if (!merchant) notFound()
 
-  const deals = listRecentDealsByMerchant(merchant.key).slice(0, 12)
+  const deals = (await listRecentDealsByMerchant(merchant.key)).slice(0, 12)
 
   return (
     <>
@@ -70,7 +70,8 @@ export default async function MerchantPage({params}: PageProps) {
                   price={`$${deal.price.toFixed(2)}`}
                   originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
                   dropLabel={deal.discountAmount}
-                  href={deal.url}
+                  dealUrl={deal.url}
+                  productHref={deal.productId ? `/products/${deal.productId}?offer=${encodeURIComponent(deal.id)}` : undefined}
                 />
               ))}
             </div>

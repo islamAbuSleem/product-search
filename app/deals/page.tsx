@@ -3,12 +3,12 @@ import {Footer} from "@/components/layout/footer"
 import {PageShell} from "@/components/layout/page-shell"
 import {EmptyState} from "@/components/EmptyState"
 import {DealsGrid} from "./DealsGrid"
-import {listRecentDeals} from "@/lib/search/recentCache"
+import {listRecentDeals} from "@/lib/search/storage"
 
 export const dynamic = "force-dynamic"
 
-export default function DealsPage() {
-  const deals = listRecentDeals()
+export default async function DealsPage() {
+  const deals = await listRecentDeals()
   const stores = new Set(deals.map((d) => d.merchant)).size
 
   return (

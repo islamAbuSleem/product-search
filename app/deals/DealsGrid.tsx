@@ -2,11 +2,9 @@
 
 import {useMemo, useState} from "react"
 import {DealCard} from "@/components/deal-card"
-import type {DealResult} from "@/lib/search/schema"
+import type {RecentDeal} from "@/lib/search/storage"
 
-type CachedDeal = DealResult & {query: string; storedAt: number}
-
-export function DealsGrid({deals}: {deals: CachedDeal[]}) {
+export function DealsGrid({deals}: {deals: RecentDeal[]}) {
   const [sortBy, setSortBy] = useState("Ranked Value")
   const sorted = useMemo(() => {
     const list = [...deals]
@@ -18,7 +16,7 @@ export function DealsGrid({deals}: {deals: CachedDeal[]}) {
         return db - da
       })
     }
-    return list.sort((a, b) => b.storedAt - a.storedAt)
+    return list.sort((a, b) => b.storedAt.localeCompare(a.storedAt))
   }, [deals, sortBy])
 
   return (
@@ -46,7 +44,8 @@ export function DealsGrid({deals}: {deals: CachedDeal[]}) {
             price={`$${deal.price.toFixed(2)}`}
             originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
             dropLabel={deal.discountAmount}
-            href={deal.url}
+            dealUrl={deal.url}
+            productHref={deal.productId ? `/products/${deal.productId}?offer=${encodeURIComponent(deal.id)}` : undefined}
           />
         ))}
       </div>

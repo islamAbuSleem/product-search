@@ -33,6 +33,7 @@ export default defineConfig({
     },
     env: {
       OPENROUTER_MODEL: text("OPENROUTER_MODEL"),
+      DEALS_KV: bindings.kv(),
       ASSETS: bindings.assets(),
     },
   }),

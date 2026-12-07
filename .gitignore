@@ -46,3 +46,8 @@ next-env.d.ts
 # Cloudflare dev secrets
 .dev.vars
 .dev.vars.*
+
+# Generated build output
+/.cloudflare/
+/.vinext/
+/dist/

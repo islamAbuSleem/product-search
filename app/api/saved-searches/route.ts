@@ -3,7 +3,7 @@ import {NextResponse} from 'next/server'
 import {z} from 'zod'
 
 import {serverClient} from '@/sanity/lib/serverClient'
-import {knownProductIds} from '@/lib/search/recentCache'
+import {productExists} from '@/lib/search/storage'
 
 const postSchema = z.object({
   query: z.string().trim().min(1).max(200).optional(),
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({error: 'Provide query or productId'}, {status: 400})
   }
 
-  if (productId && !knownProductIds().includes(productId)) {
+  if (productId && !(await productExists(productId))) {
     return NextResponse.json({error: 'Unknown productId — run a search first'}, {status: 400})
   }
 
