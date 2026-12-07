@@ -10,7 +10,6 @@ import {PageShell} from "@/components/layout/page-shell"
 import {DealCard} from "@/components/deal-card"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
-import {Toggle} from "@/components/ui/toggle"
 import {Icon} from "@/components/ui/icon"
 import {Select} from "@/components/ui/select"
 import {normalizeTitle} from "@/lib/search/dedupe"
@@ -193,11 +192,6 @@ function HomeInner() {
               {trimmedQuery.length === 0 && !loading ? (
                 <p className="text-label-sm text-secondary text-center">Type a product to search</p>
               ) : null}
-              <div className="flex flex-wrap gap-md items-center justify-center pt-md border-t border-outline-variant">
-                <Toggle label="Deep Search" />
-                <Toggle label="Global Sources" defaultChecked />
-                <Toggle label="Price Tracking" />
-              </div>
             </form>
             {error ? <p className="text-body-md text-error mt-md text-center">{error}</p> : null}
           </div>
