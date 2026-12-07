@@ -3,6 +3,7 @@ import {NextResponse} from 'next/server'
 import {z} from 'zod'
 
 import {serverClient} from '@/sanity/lib/serverClient'
+import {knownProductIds} from '@/lib/search/recentCache'
 
 const postSchema = z.object({
   query: z.string().trim().min(1).max(200).optional(),
@@ -38,6 +39,10 @@ export async function POST(request: Request) {
     return NextResponse.json({error: 'Provide query or productId'}, {status: 400})
   }
 
+  if (productId && !knownProductIds().includes(productId)) {
+    return NextResponse.json({error: 'Unknown productId — run a search first'}, {status: 400})
+  }
+
   const docId = `trackedSearch.${userId}`
 
   await serverClient.createIfNotExists({
@@ -45,7 +50,7 @@ export async function POST(request: Request) {
     _type: 'trackedSearch',
     userId,
     savedSearches: [],
-    followedProducts: [],
+    followedProductIds: [],
   })
 
   const patch = serverClient.patch(docId)
@@ -56,11 +61,43 @@ export async function POST(request: Request) {
   }
 
   if (productId) {
-    patch.setIfMissing({followedProducts: []})
-    patch.append('followedProducts', [{_ref: productId, _type: 'reference', _key: `${Date.now()}_p`}])
+    patch.setIfMissing({followedProductIds: []})
+    const current = await serverClient.fetch<{followedProductIds?: string[]} | null>(`*[_id == $id][0]{followedProductIds}`, {id: docId})
+    if (!current?.followedProductIds?.includes(productId)) {
+      patch.append('followedProductIds', [productId])
+    }
   }
 
   const updated = await patch.commit({autoGenerateArrayKeys: true})
 
   return NextResponse.json({data: updated})
+}
+
+export async function DELETE(request: Request) {
+  const {userId} = await auth()
+  if (!userId) {
+    return NextResponse.json({error: 'Unauthorized'}, {status: 401})
+  }
+  if (!process.env.SANITY_API_WRITE_TOKEN) {
+    return NextResponse.json({error: 'Missing SANITY_API_WRITE_TOKEN'}, {status: 500})
+  }
+  const json = await request.json().catch(() => null)
+  const schema = z.object({productId: z.string()})
+  const parsed = schema.safeParse(json)
+  if (!parsed.success) {
+    return NextResponse.json({error: 'Invalid body'}, {status: 400})
+  }
+  const {productId} = parsed.data
+  const docId = `trackedSearch.${userId}`
+  await serverClient.createIfNotExists({
+    _id: docId,
+    _type: 'trackedSearch',
+    userId,
+    savedSearches: [],
+    followedProductIds: [],
+  })
+  const current = await serverClient.fetch<{followedProductIds?: string[]} | null>(`*[_id == $id][0]{followedProductIds}`, {id: docId})
+  const next = (current?.followedProductIds ?? []).filter((id) => id !== productId)
+  await serverClient.patch(docId).set({followedProductIds: next}).commit()
+  return NextResponse.json({ok: true, followedProductIds: next})
 }

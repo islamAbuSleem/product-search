@@ -9,6 +9,7 @@ import {fetchAllSources} from "@/lib/search/adapters"
 import {rankDeals, rankProducts} from "@/lib/search/ranking"
 import {SearchResponseSchema} from "@/lib/search/schema"
 import {SYSTEM_PROMPT} from "@/lib/search/systemPrompt"
+import {recordSearch} from "@/lib/search/recentCache"
 
 export const runtime = "nodejs"
 
@@ -110,11 +111,17 @@ Rank by specificity and return JSON.`
       })
       if (groundedDeals.every(Boolean)) {
         const filteredDeals = groundedDeals as typeof validated.data.dealResults
-        return Response.json({
+        const responseBody = {
           ...validated.data,
           dealResults: rankDeals(filteredDeals, query),
           productResults: validated.data.productResults,
+        }
+        recordSearch({
+          query,
+          dealResults: responseBody.dealResults,
+          productResults: responseBody.productResults,
         })
+        return Response.json(responseBody)
       }
     }
   }
@@ -165,5 +172,10 @@ Rank by specificity and return JSON.`
   }
 
   const validatedFallback = SearchResponseSchema.parse(fallback)
+  recordSearch({
+    query,
+    dealResults: validatedFallback.dealResults,
+    productResults: validatedFallback.productResults,
+  })
   return Response.json(validatedFallback)
 }

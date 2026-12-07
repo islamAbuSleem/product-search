@@ -34,14 +34,15 @@ export const trackedSearch = defineType({
       ],
     }),
     defineField({
-      name: 'followedProducts',
-      title: 'Followed Products',
+      name: 'followedProductIds',
+      title: 'Followed Product IDs',
       type: 'array',
-      of: [defineArrayMember({type: 'reference', to: [{type: 'product'}]})],
+      description: 'In-memory product ids the user follows (resolved from recent search results)',
+      of: [defineArrayMember({type: 'string'})],
     }),
   ],
   preview: {
-    select: {userId: 'userId', savedCount: 'savedSearches', followedCount: 'followedProducts'},
+    select: {userId: 'userId', savedCount: 'savedSearches', followedCount: 'followedProductIds'},
     prepare({userId, savedCount, followedCount}) {
       const s = Array.isArray(savedCount) ? savedCount.length : 0
       const f = Array.isArray(followedCount) ? followedCount.length : 0
