@@ -198,6 +198,41 @@ export async function getSearchActivity(): Promise<SearchActivity> {
   }
 }
 
+const IMMERSIVE_PREFIX = "immersive:"
+const IMMERSIVE_DAILY_PREFIX = "stats:immersive-calls:"
+const MAX_IMMERSIVE_CALLS_PER_DAY = 20
+
+export type ImmersiveCacheEntry = {
+  directUrl: string | null
+  merchant: string
+  fetchedAt: string
+}
+
+export async function getImmersiveCache(dealId: string): Promise<ImmersiveCacheEntry | null> {
+  return getJson<ImmersiveCacheEntry>(`${IMMERSIVE_PREFIX}${dealId}`)
+}
+
+export async function setImmersiveCache(
+  dealId: string,
+  entry: ImmersiveCacheEntry,
+): Promise<void> {
+  await putJson(`${IMMERSIVE_PREFIX}${dealId}`, entry)
+}
+
+/**
+ * Best-effort daily budget for immersive lookups. KV has no atomic increment,
+ * so concurrent requests can slightly overshoot the cap.
+ */
+export async function consumeImmersiveCall(): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10)
+  const key = `${IMMERSIVE_DAILY_PREFIX}${day}`
+  const stored = await getJson<number>(key)
+  const next = (typeof stored === "number" ? stored : 0) + 1
+  if (next > MAX_IMMERSIVE_CALLS_PER_DAY) return false
+  await putJson(key, next, 60 * 60 * 48)
+  return true
+}
+
 async function pushIndex(key: string, ids: string[], max: number): Promise<void> {
   if (ids.length === 0) return
   const existing = (await getJson<string[]>(key)) ?? []
