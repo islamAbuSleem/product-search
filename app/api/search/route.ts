@@ -11,7 +11,7 @@ import {dealIdForListing, productIdForTitle} from "@/lib/search/ids"
 import {rankDeals, rankProducts} from "@/lib/search/ranking"
 import {SearchResponseSchema, type DealResult, type ProductResult} from "@/lib/search/schema"
 import {SYSTEM_PROMPT} from "@/lib/search/systemPrompt"
-import {recordSearchResults} from "@/lib/search/storage"
+import {recordSearchActivity, recordSearchResults} from "@/lib/search/storage"
 
 export const runtime = "nodejs"
 
@@ -60,11 +60,14 @@ async function finalizeResults(input: ResultInput) {
 
   const validated = SearchResponseSchema.parse(response)
 
-  await recordSearchResults({
-    query: input.query,
-    dealResults: validated.dealResults,
-    productResults: validated.productResults,
-  })
+  await Promise.all([
+    recordSearchResults({
+      query: input.query,
+      dealResults: validated.dealResults,
+      productResults: validated.productResults,
+    }),
+    recordSearchActivity(input.query),
+  ])
 
   return validated
 }

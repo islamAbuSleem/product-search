@@ -130,6 +130,74 @@ export type RecentDeal = DealResult & {
   productId?: string
 }
 
+const STATS_TOTAL_SEARCHES = "stats:total-searches"
+const STATS_TOP_QUERIES = "stats:top-queries"
+const MAX_TRACKED_QUERIES = 20
+
+export type QueryCount = {query: string; count: number}
+
+export type SearchActivity = {
+  totalSearches: number
+  topQueries: QueryCount[]
+}
+
+/**
+ * Best-effort search counter kept in the same store as the results, with the
+ * same 7-day TTL. KV has no atomic increment, so concurrent searches can lose
+ * an update; this is for activity display, not billing.
+ */
+export async function recordSearchActivity(query: string): Promise<void> {
+  const trimmed = query.trim()
+  if (!trimmed) return
+
+  const [storedTotal, storedQueries] = await Promise.all([
+    getJson<number>(STATS_TOTAL_SEARCHES),
+    getJson<QueryCount[]>(STATS_TOP_QUERIES),
+  ])
+
+  const total = (typeof storedTotal === "number" ? storedTotal : 0) + 1
+  const key = normalizeTitle(trimmed)
+  const queries = (Array.isArray(storedQueries) ? storedQueries : []).filter(
+    (entry): entry is QueryCount =>
+      Boolean(entry) && typeof entry.query === "string" && entry.query.length > 0,
+  )
+  const tracked = queries.some((entry) => normalizeTitle(entry.query) === key)
+    ? queries.map((entry) =>
+        normalizeTitle(entry.query) === key
+          ? {...entry, count: (typeof entry.count === "number" ? entry.count : 0) + 1}
+          : entry,
+      )
+    : [...queries, {query: trimmed, count: 1}]
+
+  tracked.sort((a, b) => b.count - a.count)
+
+  await Promise.all([
+    putJson(STATS_TOTAL_SEARCHES, total),
+    putJson(STATS_TOP_QUERIES, tracked.slice(0, MAX_TRACKED_QUERIES)),
+  ])
+}
+
+export async function getSearchActivity(): Promise<SearchActivity> {
+  const [total, queries] = await Promise.all([
+    getJson<number>(STATS_TOTAL_SEARCHES),
+    getJson<QueryCount[]>(STATS_TOP_QUERIES),
+  ])
+
+  return {
+    totalSearches: typeof total === "number" && total > 0 ? total : 0,
+    topQueries: Array.isArray(queries)
+      ? queries.filter(
+          (entry) =>
+            entry &&
+            typeof entry.query === "string" &&
+            entry.query.length > 0 &&
+            typeof entry.count === "number" &&
+            entry.count > 0,
+        )
+      : [],
+  }
+}
+
 async function pushIndex(key: string, ids: string[], max: number): Promise<void> {
   if (ids.length === 0) return
   const existing = (await getJson<string[]>(key)) ?? []

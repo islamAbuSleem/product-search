@@ -3,108 +3,102 @@
 import {useEffect} from "react"
 import {usePostHog} from "posthog-js/react"
 import {MetricCard, PanelCard} from "@/components/ui/card"
-import {Sparkline} from "@/components/ui/sparkline"
 import {DataTable} from "@/components/ui/data-table"
 import {ProgressBar} from "@/components/ui/progress-bar"
-import {Badge} from "@/components/ui/badge"
 
-type MetricRow = {label: string; value: string; trend: "up" | "down" | "flat"}
+type QueryCount = {query: string; count: number}
+type MerchantCount = {name: string; count: number}
 
-const METRICS: MetricRow[] = [
-  {label: "Searches (24h)", value: "—", trend: "up"},
-  {label: "Deal click-outs (24h)", value: "—", trend: "up"},
-  {label: "Products followed (24h)", value: "—", trend: "flat"},
-  {label: "Avg time to first result", value: "—", trend: "down"},
-]
-
-const QUERIES = [
-  {query: "noise cancelling headphones", searches: "—", ctr: "—"},
-  {query: "macbook air m2", searches: "—", ctr: "—"},
-  {query: "playstation 5 console", searches: "—", ctr: "—"},
-  {query: "iphone 15 pro", searches: "—", ctr: "—"},
-]
-
-const TRENDS: Record<string, number[]> = {
-  "noise cancelling headphones": [12, 18, 24, 30, 28, 36, 42],
-  "macbook air m2": [8, 10, 12, 16, 18, 22, 24],
-  "playstation 5 console": [20, 22, 18, 16, 14, 12, 10],
-  "iphone 15 pro": [6, 8, 10, 12, 18, 20, 22],
+type AnalyticsClientProps = {
+  totalSearches: number
+  uniqueQueries: number
+  topQueries: QueryCount[]
+  topMerchants: MerchantCount[]
+  recentDealCount: number
 }
 
-const RETAILERS = [
-  {name: "Amazon", share: 42},
-  {name: "eBay", share: 28},
-  {name: "Walmart", share: 18},
-  {name: "Other", share: 12},
-]
-
-const columns = [
+const queryColumns = [
   {key: "query", label: "Query"},
-  {key: "searches", label: "Searches", align: "right" as const},
-  {key: "ctr", label: "CTR", align: "right" as const, accent: true},
-  {key: "spark", label: "Trend (7d)", align: "right" as const},
+  {key: "searches", label: "Searches", align: "right" as const, accent: true},
 ] as const
 
-export function AnalyticsClient() {
+export function AnalyticsClient({
+  totalSearches,
+  uniqueQueries,
+  topQueries,
+  topMerchants,
+  recentDealCount,
+}: AnalyticsClientProps) {
   const posthog = usePostHog()
 
   useEffect(() => {
     posthog?.capture("analytics_viewed")
   }, [posthog])
 
+  const hasData = totalSearches > 0 || topQueries.length > 0 || topMerchants.length > 0
+
+  if (!hasData) {
+    return (
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-xl text-center">
+        <p className="text-body-lg text-on-surface">
+          No searches recorded yet. Run a search to see activity here.
+        </p>
+      </div>
+    )
+  }
+
+  const maxMerchant = Math.max(...topMerchants.map((merchant) => merchant.count), 1)
+
   return (
     <div className="space-y-xl">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md">
-        {METRICS.map((m) => (
-          <MetricCard key={m.label} label={m.label} value={m.value} delta={{text: "live", trend: m.trend}} />
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+        <MetricCard label="Total searches" value={String(totalSearches)} />
+        <MetricCard label="Unique queries" value={String(uniqueQueries)} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-md">
-        <PanelCard className="lg:col-span-2" title="Searches over time" actions={<Badge variant="active" label="Live" />}>
-          <div className="h-48 flex items-end gap-2">
-            {[42, 38, 55, 61, 48, 70, 82, 76, 90, 85, 96, 110].map((v, i) => (
-              <div key={i} className="flex-1 bg-primary/80 rounded-sm" style={{height: `${(v / 110) * 100}%`}} />
-            ))}
-          </div>
-          <div className="flex justify-between mt-sm text-label-sm text-secondary">
-            <span>00:00</span>
-            <span>06:00</span>
-            <span>12:00</span>
-            <span>18:00</span>
-            <span>Now</span>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-md">
+        <PanelCard title="Most searched queries">
+          {topQueries.length > 0 ? (
+            <DataTable
+              columns={queryColumns}
+              rows={topQueries.map((entry) => ({
+                query: entry.query,
+                searches: String(entry.count),
+              }))}
+            />
+          ) : (
+            <p className="text-body-md text-on-surface-variant">No queries recorded yet.</p>
+          )}
+          <p className="text-label-sm text-secondary mt-md">
+            Best effort, from the last 7 days of activity. Up to 20 queries are tracked.
+          </p>
         </PanelCard>
 
-        <PanelCard title="Retailer mix">
-          <ul className="space-y-md">
-            {RETAILERS.map((r) => (
-              <li key={r.name}>
-                <div className="flex items-center justify-between mb-xs">
-                  <span className="text-body-md text-on-surface">{r.name}</span>
-                  <span className="text-label-md text-secondary">{r.share}%</span>
-                </div>
-                <ProgressBar value={r.share} />
-              </li>
-            ))}
-          </ul>
+        <PanelCard title="Top merchants">
+          {topMerchants.length > 0 ? (
+            <>
+              <ul className="space-y-md">
+                {topMerchants.map((merchant) => (
+                  <li key={merchant.name}>
+                    <div className="flex items-center justify-between mb-xs gap-sm">
+                      <span className="text-body-md text-on-surface truncate">{merchant.name}</span>
+                      <span className="text-label-md text-secondary shrink-0">
+                        {merchant.count} {merchant.count === 1 ? "deal" : "deals"}
+                      </span>
+                    </div>
+                    <ProgressBar value={merchant.count} max={maxMerchant} />
+                  </li>
+                ))}
+              </ul>
+              <p className="text-label-sm text-secondary mt-md">
+                From {recentDealCount} recently stored {recentDealCount === 1 ? "deal" : "deals"}.
+              </p>
+            </>
+          ) : (
+            <p className="text-body-md text-on-surface-variant">No merchant activity yet.</p>
+          )}
         </PanelCard>
       </div>
-
-      <PanelCard title="Top queries">
-        <DataTable
-          columns={columns}
-          rows={QUERIES.map((q) => ({
-            query: q.query,
-            searches: q.searches,
-            ctr: q.ctr,
-            spark: <Sparkline points={TRENDS[q.query] ?? []} width={120} height={28} />,
-          }))}
-        />
-        <p className="text-label-sm text-secondary mt-md">
-          Configure <code className="font-mono">NEXT_PUBLIC_POSTHOG_KEY</code> in <code className="font-mono">.env.local</code> to surface live numbers here.
-        </p>
-      </PanelCard>
     </div>
   )
 }
