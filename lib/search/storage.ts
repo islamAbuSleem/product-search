@@ -161,13 +161,27 @@ export async function recordSearchActivity(query: string): Promise<void> {
     (entry): entry is QueryCount =>
       Boolean(entry) && typeof entry.query === "string" && entry.query.length > 0,
   )
-  const tracked = queries.some((entry) => normalizeTitle(entry.query) === key)
-    ? queries.map((entry) =>
-        normalizeTitle(entry.query) === key
-          ? {...entry, count: (typeof entry.count === "number" ? entry.count : 0) + 1}
-          : entry,
-      )
-    : [...queries, {query: trimmed, count: 1}]
+  const isNewQuery = !queries.some((entry) => normalizeTitle(entry.query) === key)
+
+  let tracked: QueryCount[]
+  if (isNewQuery) {
+    const kept = [...queries]
+    if (kept.length >= MAX_TRACKED_QUERIES) {
+      // Replace the lowest count; ties go to the oldest entry (first in the list).
+      let removeAt = 0
+      for (let index = 1; index < kept.length; index++) {
+        if (kept[index].count < kept[removeAt].count) removeAt = index
+      }
+      kept.splice(removeAt, 1)
+    }
+    tracked = [...kept, {query: trimmed, count: 1}]
+  } else {
+    tracked = queries.map((entry) =>
+      normalizeTitle(entry.query) === key
+        ? {...entry, count: (typeof entry.count === "number" ? entry.count : 0) + 1}
+        : entry,
+    )
+  }
 
   tracked.sort((a, b) => b.count - a.count)
 

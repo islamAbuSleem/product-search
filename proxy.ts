@@ -4,7 +4,7 @@ import { reportClerkKeyMode } from "@/lib/env";
 // Server startup guard: logs (never crashes) when test keys reach production.
 reportClerkKeyMode();
 
-const isProtectedRoute = createRouteMatcher(["/my-searching(.*)"]);
+const isProtectedRoute = createRouteMatcher(["/my-searching(.*)", "/analytics(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
