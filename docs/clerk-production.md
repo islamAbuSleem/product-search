@@ -108,6 +108,20 @@ required after changing `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`; changing only
 5. Check the Worker logs: there must be no `[env] Clerk is using a development`
    error.
 
+## Analytics owner
+
+Raw search queries on `/analytics` are visible only to the site owner. Find your
+user id in the Clerk dashboard under **Users**, then set it as a Worker variable
+(not a secret):
+
+```bash
+ANALYTICS_OWNER_USER_ID=user_...
+```
+
+Set it in the Cloudflare dashboard under **Workers & Pages -> product-search ->
+Settings -> Variables and Secrets** as a plain-text variable. Leave it empty and
+everyone sees aggregates only.
+
 ## Rollback
 
 Restore the previous Worker env values and redeploy the previous build. If a key

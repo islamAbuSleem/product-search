@@ -1,3 +1,4 @@
+import {auth} from "@clerk/nextjs/server"
 import {TopNav} from "@/components/layout/top-nav"
 import {Footer} from "@/components/layout/footer"
 import {PageShell} from "@/components/layout/page-shell"
@@ -7,6 +8,10 @@ import {AnalyticsClient} from "./AnalyticsClient"
 export const dynamic = "force-dynamic"
 
 export default async function AnalyticsPage() {
+  const {userId} = await auth()
+  const ownerId = process.env.ANALYTICS_OWNER_USER_ID
+  const isOwner = Boolean(ownerId) && userId === ownerId
+
   const [{totalSearches, topQueries}, recentDeals] = await Promise.all([
     getSearchActivity(),
     listRecentDeals(),
@@ -41,9 +46,10 @@ export default async function AnalyticsPage() {
           <AnalyticsClient
             totalSearches={totalSearches}
             uniqueQueries={topQueries.length}
-            topQueries={topQueries}
+            topQueries={isOwner ? topQueries : []}
             topMerchants={topMerchants}
             recentDealCount={recentDeals.length}
+            isOwner={isOwner}
           />
         </section>
       </PageShell>
