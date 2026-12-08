@@ -8,7 +8,7 @@ export function StatusIndicator({ tone, label }: StatusIndicatorProps) {
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <div
-        className={`w-2 h-2 rounded-full animate-pulse ${tone === "mining" ? "bg-primary" : "bg-green-500"}`}
+        className={`w-2 h-2 rounded-full animate-pulse ${tone === "mining" ? "bg-primary" : "bg-savings"}`}
       ></div>
       <span className="text-label-md text-secondary">{resolvedLabel}</span>
     </div>

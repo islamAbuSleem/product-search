@@ -4,6 +4,7 @@ import {useEffect} from "react"
 import {usePostHog} from "posthog-js/react"
 import {MetricCard, PanelCard} from "@/components/ui/card"
 import {DataTable} from "@/components/ui/data-table"
+import {Icon} from "@/components/ui/icon"
 import {ProgressBar} from "@/components/ui/progress-bar"
 
 type QueryCount = {query: string; count: number}
@@ -23,6 +24,30 @@ const queryColumns = [
   {key: "searches", label: "Searches", align: "right" as const, accent: true},
 ] as const
 
+function EmptyAnalytics() {
+  return (
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-xl text-center shadow-card">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 64 64"
+        className="mx-auto mb-md h-16 w-16 text-primary"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="28" cy="28" r="14" />
+        <path d="m39 39 11 11" />
+        <path d="M21 32v-4M28 32v-9M35 32v-6" />
+      </svg>
+      <p className="text-body-md text-on-surface-variant">
+        No searches recorded yet. Run a search to see activity here.
+      </p>
+    </div>
+  )
+}
+
 export function AnalyticsClient({
   totalSearches,
   trackedQueries,
@@ -40,25 +65,31 @@ export function AnalyticsClient({
   const hasData = totalSearches > 0 || topQueries.length > 0 || topMerchants.length > 0
 
   if (!hasData) {
-    return (
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-xl text-center">
-        <p className="text-body-lg text-on-surface">
-          No searches recorded yet. Run a search to see activity here.
-        </p>
-      </div>
-    )
+    return <EmptyAnalytics />
   }
 
   const maxMerchant = Math.max(...topMerchants.map((merchant) => merchant.count), 1)
 
   return (
-    <div className="space-y-xl">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
-        <MetricCard label="Total searches" value={String(totalSearches)} />
-        <MetricCard label="Tracked queries" value={String(trackedQueries)} caption="Top 20 kept" />
+    <div className="space-y-lg">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md">
+        <MetricCard icon="search" label="Total searches" value={String(totalSearches)} />
+        <MetricCard
+          icon="tag"
+          label="Tracked queries"
+          value={String(trackedQueries)}
+          caption="Top 20 kept"
+        />
+        <MetricCard icon="storefront" label="Merchants" value={String(topMerchants.length)} />
+        <MetricCard
+          icon="receipt_long"
+          label="Deals stored"
+          value={String(recentDealCount)}
+          caption="Last 7 days"
+        />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-md">
+      <div className="grid grid-cols-1 items-start lg:grid-cols-2 gap-md">
         <PanelCard title="Most searched queries">
           {isOwner ? (
             topQueries.length > 0 ? (
@@ -73,13 +104,14 @@ export function AnalyticsClient({
               <p className="text-body-md text-on-surface-variant">No queries recorded yet.</p>
             )
           ) : (
-            <p className="text-body-md text-on-surface-variant">
-              Search query details are private to the site owner.
-            </p>
+            <div className="flex items-start gap-sm text-body-md text-on-surface-variant">
+              <Icon name="lock" size={18} className="text-secondary shrink-0" />
+              <p>Search query details are private to the site owner.</p>
+            </div>
           )}
-          <p className="text-label-sm text-secondary mt-md">
-            Best effort, since the counter started. It resets after 7 days with no searches. Up to 20 queries
-            are kept.
+          <p className="text-label-md text-secondary mt-md">
+            Best effort, since the counter started. It resets after 7 days with no searches. Up to 20
+            queries are kept.
           </p>
         </PanelCard>
 
@@ -88,18 +120,22 @@ export function AnalyticsClient({
             <>
               <ul className="space-y-md">
                 {topMerchants.map((merchant) => (
-                  <li key={merchant.name}>
-                    <div className="flex items-center justify-between mb-xs gap-sm">
-                      <span className="text-body-md text-on-surface truncate">{merchant.name}</span>
-                      <span className="text-label-md text-secondary shrink-0">
+                  <li key={merchant.name} className="min-w-0">
+                    <div className="mb-1.5 flex items-center justify-between gap-sm">
+                      <span className="truncate text-body-md text-on-surface">{merchant.name}</span>
+                      <span className="shrink-0 text-label-md text-secondary">
                         {merchant.count} {merchant.count === 1 ? "deal" : "deals"}
                       </span>
                     </div>
-                    <ProgressBar value={merchant.count} max={maxMerchant} />
+                    <ProgressBar
+                      value={merchant.count}
+                      max={maxMerchant}
+                      label={`${merchant.name}: ${merchant.count} ${merchant.count === 1 ? "deal" : "deals"}`}
+                    />
                   </li>
                 ))}
               </ul>
-              <p className="text-label-sm text-secondary mt-md">
+              <p className="mt-md text-label-md text-secondary">
                 From {recentDealCount} recently stored {recentDealCount === 1 ? "deal" : "deals"}.
               </p>
             </>
