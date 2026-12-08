@@ -3,6 +3,7 @@ import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { NavLinks } from "./nav-links";
 import { MobileMenu } from "./mobile-menu";
 import { HeaderScrollShadow } from "./header-scroll-shadow";
+import { ThemeToggle } from "../theme-toggle";
 import { Icon } from "../ui/icon";
 import { Input } from "../ui/input";
 import { StatusIndicator } from "../ui/status-indicator";
@@ -63,11 +64,12 @@ export function TopNav({
           <NavLinks items={items} />
         </nav>
         <div className="hidden md:flex items-center gap-sm lg:gap-md ml-md lg:ml-xl">
+          <ThemeToggle />
           <Show when="signed-out">
             <SignInButton>
               <button
                 type="button"
-                className="text-label-md text-on-surface-variant hover:text-primary hover:bg-surface-container-low px-3 py-1.5 rounded-sm transition-colors"
+                className="inline-flex min-h-10 items-center text-label-md text-on-surface-variant hover:text-primary hover:bg-surface-container-low px-3 py-1.5 rounded-sm transition-colors"
               >
                 Sign in
               </button>
@@ -75,7 +77,7 @@ export function TopNav({
             <SignUpButton>
               <button
                 type="button"
-                className="bg-primary-gradient text-on-primary text-label-md px-4 py-1.5 rounded-sm hover:opacity-90 shadow-card transition-opacity"
+                className="inline-flex min-h-10 items-center bg-primary-gradient text-on-primary text-label-md px-4 py-1.5 rounded-sm hover:opacity-90 shadow-card transition-opacity"
               >
                 Sign up
               </button>

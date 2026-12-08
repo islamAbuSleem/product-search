@@ -71,7 +71,7 @@ export function DealCard({
           <button
             type="button"
             aria-label="Save Deal"
-            className="bg-surface-container-lowest/80 backdrop-blur-sm text-outline hover:text-primary transition-colors p-1.5 rounded-full shadow-sm inline-flex items-center justify-center leading-none"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-lowest/80 text-outline shadow-sm backdrop-blur-sm transition-colors hover:text-primary"
           >
             <Icon name="bookmark" />
           </button>
@@ -86,7 +86,7 @@ export function DealCard({
           ) : null}
         </div>
       </div>
-      <div className="h-48 bg-surface-container-low relative w-full overflow-hidden border-b border-outline-variant flex items-center justify-center p-4">
+      <div className="relative flex h-48 w-full items-center justify-center overflow-hidden border-b border-outline-variant bg-white p-4">
         {imageUrl ? (
           <img
             alt={title}
@@ -130,7 +130,7 @@ export function DealCard({
               target="_blank"
               rel="noopener noreferrer"
               onClick={onDealClick}
-              className="flex-1 bg-primary text-on-primary font-title-md text-title-md py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-primary/90 transition-all shadow-sm active:scale-[0.98]"
+              className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-sm bg-primary-gradient py-2.5 font-title-md text-title-md text-on-primary shadow-card transition-opacity hover:opacity-90 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {dealLabel}
               <Icon name="open_in_new" size={18} />
@@ -139,7 +139,7 @@ export function DealCard({
               <Link
                 href={productHref}
                 onClick={onProductClick}
-                className="shrink-0 inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-lg border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors bg-surface-container-lowest"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-sm border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-label-md text-on-surface transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 View product
                 <Icon name="arrow_forward" size={14} />

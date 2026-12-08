@@ -10,7 +10,7 @@ type BadgeProps = {
 export function Badge({ variant, rank, count, label }: BadgeProps) {
   if (variant === "rank") {
     return (
-      <div className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full border border-yellow-200 flex items-center gap-1 shadow-sm">
+      <div className="flex items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2 py-1 text-accent shadow-sm">
         <Icon name="trophy" size={14} />
         <span className="text-label-sm font-bold uppercase tracking-wider">
           #{rank ?? 1} {label ?? "Best Value"}

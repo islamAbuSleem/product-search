@@ -13,11 +13,14 @@ const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
     "text-on-surface-variant hover:text-primary hover:bg-surface-container-low p-1 rounded-sm transition-colors",
 };
 
+const baseClasses =
+  "inline-flex min-h-10 items-center justify-center font-label-md text-label-md transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
 export function Button({ variant = "primary", className = "", type, children, ...props }: ButtonProps) {
   return (
     <button
       type={type ?? "button"}
-      className={`inline-flex items-center justify-center font-label-md text-label-md transition-colors ${variantClasses[variant]} ${className}`}
+      className={`${baseClasses} ${variantClasses[variant]} ${className}`}
       {...props}
     >
       {children}

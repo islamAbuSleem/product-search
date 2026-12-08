@@ -194,7 +194,7 @@ function HomeInner() {
           <div className="relative max-w-4xl mx-auto">
             <div className="text-center mb-xl">
               <h1 className="text-display-lg text-on-surface mb-md">Search once. See every store&apos;s price.</h1>
-              <p className="text-body-lg text-on-surface-variant max-w-2xl mx-auto">
+              <p className="text-body-lg text-on-surface-variant max-w-[42rem] mx-auto">
                 Type what you want in plain words. We compare stores and show the lowest price first.
               </p>
             </div>
@@ -223,7 +223,7 @@ function HomeInner() {
                       type="button"
                       onClick={() => runExample(example.query)}
                       disabled={loading}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest/80 px-4 py-2 text-label-md text-on-surface-variant hover:border-primary hover:text-primary hover:bg-primary-fixed/40 transition-colors disabled:opacity-60"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest/80 px-4 py-2 text-label-md text-on-surface-variant hover:border-primary hover:text-primary hover:bg-primary-fixed/40 transition-colors disabled:opacity-60"
                     >
                       <Icon name={example.icon} size={16} />
                       {example.query}
@@ -329,9 +329,9 @@ function HomeInner() {
                       {data.productResults.map((product) => (
                         <div
                           key={product.id}
-                          className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col"
+                          className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col shadow-card"
                         >
-                          <div className="h-48 bg-surface-container-low border-b border-outline-variant flex items-center justify-center p-4 overflow-hidden">
+                          <div className="h-48 bg-white border-b border-outline-variant flex items-center justify-center p-4 overflow-hidden">
                             {product.thumbnail ? (
                               <img
                                 alt={product.title}
@@ -361,7 +361,7 @@ function HomeInner() {
                                   <Button variant="primary">Follow</Button>
                                 </SignInButton>
                               )}
-                              <a href={`/products/${product.id}`} className="text-label-md text-primary hover:underline inline-flex items-center gap-1">
+                              <a href={`/products/${product.id}`} className="inline-flex min-h-10 items-center gap-1 text-label-md text-primary hover:underline">
                                 View product <Icon name="arrow_forward" size={14} />
                               </a>
                             </div>

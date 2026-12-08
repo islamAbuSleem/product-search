@@ -15,12 +15,12 @@
   --color-on-surface-variant: #434655;
   --color-inverse-surface: #2d3133;
   --color-inverse-on-surface: #eff1f3;
-  --color-outline: #737686;
+  --color-outline: #656a79;
   --color-outline-variant: #c3c6d7;
   --color-surface-tint: #4f46e5;
   --color-primary: #4338ca;
   --color-on-primary: #ffffff;
-  --color-primary-container: #6366f1;
+  --color-primary-container: #5b5ef0;
   --color-on-primary-container: #eef2ff;
   --color-inverse-primary: #c7d2fe;
   --color-primary-fixed: #e0e7ff;
@@ -47,8 +47,9 @@
   --color-on-error: #ffffff;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
-  --color-savings: #15803d;
-  --color-accent: #b45309;
+  --color-savings: #166534;
+  --color-savings-soft: #dcfce7;
+  --color-accent: #92400e;
   --color-accent-soft: #fef3c7;
 
   --radius-sm: 10px;
@@ -76,6 +77,66 @@
   --font-heading: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
+.dark {
+  color-scheme: dark;
+
+  --color-background: #0f1420;
+  --color-surface: #0f1420;
+  --color-surface-bright: #151b2a;
+  --color-surface-dim: #0a0e17;
+  --color-surface-container-lowest: #151b2a;
+  --color-surface-container-low: #1a2130;
+  --color-surface-container: #1f2738;
+  --color-surface-container-high: #263044;
+  --color-surface-container-highest: #2d3850;
+  --color-surface-variant: #263044;
+  --color-on-surface: #e6e9f2;
+  --color-on-surface-variant: #b9c2d6;
+  --color-inverse-surface: #e6e9f2;
+  --color-inverse-on-surface: #0f1420;
+  --color-outline: #8b95ab;
+  --color-outline-variant: #2c3448;
+
+  --color-surface-tint: #a5b4fc;
+  --color-primary: #a5b4fc;
+  --color-on-primary: #101530;
+  --color-primary-container: #818cf8;
+  --color-on-primary-container: #eef2ff;
+  --color-inverse-primary: #4338ca;
+  --color-primary-fixed: #232a4d;
+  --color-primary-fixed-dim: #2f3766;
+  --color-on-primary-fixed: #e0e7ff;
+  --color-on-primary-fixed-variant: #c7d2fe;
+
+  --color-secondary: #a9b3c9;
+  --color-on-secondary: #101530;
+  --color-secondary-container: #2a3244;
+  --color-on-secondary-container: #dbe2f0;
+  --color-secondary-fixed: #2a3244;
+  --color-secondary-fixed-dim: #3a4357;
+  --color-on-secondary-fixed: #e6e9f2;
+  --color-on-secondary-fixed-variant: #c7d0e0;
+
+  --color-tertiary: #5eead4;
+  --color-on-tertiary: #042f2e;
+  --color-tertiary-container: #2dd4bf;
+  --color-on-tertiary-container: #ecfdf5;
+  --color-tertiary-fixed: #115e59;
+  --color-tertiary-fixed-dim: #2dd4bf;
+  --color-on-tertiary-fixed: #ccfbf1;
+  --color-on-tertiary-fixed-variant: #99f6e4;
+
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+
+  --color-savings: #4ade80;
+  --color-savings-soft: #12301f;
+  --color-accent: #fbbf24;
+  --color-accent-soft: #2a2110;
+}
+
 @layer base {
   body {
     background-color: var(--color-background);
@@ -89,9 +150,13 @@
     box-shadow: var(--shadow-card);
   }
 
-  :focus,
-  :focus-visible {
+  :focus {
     outline: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 
   button,
@@ -265,7 +330,7 @@
 
 @utility select-native {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23434655' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
   background-position: right 0.5rem center;
   background-repeat: no-repeat;
   background-size: 1.25em;

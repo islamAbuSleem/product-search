@@ -27,7 +27,7 @@ export function DealsGrid({deals}: {deals: RecentDeal[]}) {
           aria-label="Sort deals"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded-sm text-body-md px-3 py-1.5"
+          className="min-h-10 bg-surface-container-lowest border border-outline-variant rounded-sm text-body-md px-3 py-1.5"
         >
           <option>Ranked Value</option>
           <option>Price: Low to High</option>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { NavLinks } from "./nav-links";
+import { ThemeToggle } from "../theme-toggle";
 import { Icon } from "../ui/icon";
 
 type MobileMenuProps = {
@@ -20,7 +21,7 @@ export function MobileMenu({ items }: MobileMenuProps) {
         aria-expanded={open}
         aria-controls="mobile-menu"
         onClick={() => setOpen((value) => !value)}
-        className="text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors p-1 rounded-sm"
+        className="inline-flex h-10 w-10 items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors rounded-sm"
       >
         <Icon name={open ? "close" : "menu"} />
       </button>
@@ -37,6 +38,10 @@ export function MobileMenu({ items }: MobileMenuProps) {
           >
             <NavLinks items={items} />
           </nav>
+          <div className="flex items-center justify-between px-margin-mobile pt-md">
+            <span className="text-label-md text-secondary">Theme</span>
+            <ThemeToggle />
+          </div>
           <div
             className="flex items-center gap-md px-margin-mobile py-md border-t border-outline-variant"
             onClick={() => setOpen(false)}
@@ -45,7 +50,7 @@ export function MobileMenu({ items }: MobileMenuProps) {
               <SignInButton>
                 <button
                   type="button"
-                  className="text-label-md text-on-surface-variant hover:text-primary hover:bg-surface-container-low px-3 py-1.5 rounded-sm transition-colors"
+                  className="inline-flex min-h-10 items-center text-label-md text-on-surface-variant hover:text-primary hover:bg-surface-container-low px-3 py-1.5 rounded-sm transition-colors"
                 >
                   Sign in
                 </button>
@@ -53,7 +58,7 @@ export function MobileMenu({ items }: MobileMenuProps) {
               <SignUpButton>
                 <button
                   type="button"
-                  className="bg-primary-gradient text-on-primary text-label-md px-4 py-1.5 rounded-sm hover:opacity-90 shadow-card transition-opacity"
+                  className="inline-flex min-h-10 items-center bg-primary-gradient text-on-primary text-label-md px-4 py-1.5 rounded-sm hover:opacity-90 shadow-card transition-opacity"
                 >
                   Sign up
                 </button>

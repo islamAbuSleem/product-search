@@ -20,16 +20,16 @@ export function DataTable<T extends Record<string, ReactNode>>({
 }: DataTableProps<T>) {
   return (
     <div
-      className="bg-surface-bright border border-outline-variant rounded p-sm overflow-y-auto"
+      className="overflow-y-auto rounded-lg border border-outline-variant bg-surface-container-lowest"
       style={{ maxHeight }}
     >
       <table className="w-full text-left">
-        <thead className="bg-surface-container sticky top-0 text-label-sm text-on-surface-variant">
+        <thead className="sticky top-0 bg-surface-container-low text-label-sm text-on-surface-variant">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
-                className={`py-xs px-xs font-semibold ${
+                className={`px-md py-2.5 font-semibold ${
                   column.align === "right" ? "text-right" : "text-left"
                 }`}
               >
@@ -44,9 +44,9 @@ export function DataTable<T extends Record<string, ReactNode>>({
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`py-xs px-xs truncate max-w-[140px] ${
+                  className={`max-w-[180px] truncate px-md py-2.5 ${
                     column.align === "right" ? "text-right" : ""
-                  } ${column.accent ? "font-medium text-primary" : ""}`}
+                  } ${column.accent ? "font-semibold text-primary" : ""}`}
                 >
                   {row[column.key]}
                 </td>

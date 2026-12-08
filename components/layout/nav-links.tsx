@@ -17,7 +17,7 @@ export function NavLinks({ items }: NavLinksProps) {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex items-center font-body-md transition-all duration-200 rounded-full px-3 py-1.5 ${
+            className={`flex min-h-10 items-center font-body-md transition-all duration-200 rounded-full px-3 py-1.5 ${
               active
                 ? "bg-primary-fixed text-primary"
                 : "text-on-surface-variant hover:text-primary hover:bg-surface-container-low"
