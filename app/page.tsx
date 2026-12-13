@@ -27,7 +27,7 @@ function findProductMatch(dealTitle: string, products: ProductResult[]): Product
   })
 }
 
-const RESULTS_GRID_CLASS = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+const RESULTS_GRID_CLASS = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
 
 const USELESS_CATEGORIES = ["general", "uncategorized", "unknown", "other", "products"]
 
@@ -442,7 +442,7 @@ function HomeInner() {
                                 <img
                                   alt={product.title}
                                   src={product.thumbnail}
-                                  className="max-h-full max-w-full rounded-md object-contain outline-1 outline-solid -outline-offset-1 outline-outline-variant"
+                                  className="max-h-full max-w-full rounded-md object-contain"
                                 />
                               ) : (
                                 <Icon name="image" size={40} className="text-outline" />

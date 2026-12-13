@@ -84,7 +84,7 @@ export function DealCard({
           <img
             alt={title}
             src={imageUrl}
-            className="max-h-full max-w-full rounded-md object-contain outline-1 outline-solid -outline-offset-1 outline-outline-variant transition-transform duration-500 group-hover:scale-105"
+            className="max-h-full max-w-full rounded-md object-contain transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
           <Icon name="image" size={48} className="text-outline" />
