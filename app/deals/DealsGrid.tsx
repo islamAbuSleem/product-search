@@ -27,14 +27,14 @@ export function DealsGrid({deals}: {deals: RecentDeal[]}) {
           aria-label="Sort deals"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="min-h-10 bg-surface-container-lowest border border-outline-variant rounded-sm text-body-md px-3 py-1.5"
+          className="min-h-11 bg-surface-container-lowest border border-outline-variant rounded-sm text-body-md px-3 py-1.5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <option>Ranked Value</option>
           <option>Price: Low to High</option>
           <option>Discount %</option>
         </select>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {sorted.map((deal) => (
           <DealCard
             key={deal.id}

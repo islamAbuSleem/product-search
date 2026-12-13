@@ -14,7 +14,7 @@ const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
 };
 
 const baseClasses =
-  "inline-flex min-h-10 items-center justify-center font-label-md text-label-md transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "inline-flex min-h-11 items-center justify-center font-label-md text-label-md transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function Button({ variant = "primary", className = "", type, children, ...props }: ButtonProps) {
   return (
