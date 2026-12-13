@@ -1,6 +1,7 @@
 "use client"
 
 import {useEffect, useRef, useState, Suspense} from "react"
+import Link from "next/link"
 import {SignInButton, useUser} from "@clerk/nextjs"
 import {useSearchParams, useRouter} from "next/navigation"
 import ReactMarkdown from "react-markdown"
@@ -26,14 +27,47 @@ function findProductMatch(dealTitle: string, products: ProductResult[]): Product
   })
 }
 
-function descriptionAddsValue(product: ProductResult): boolean {
-  const description = normalizeTitle(product.description)
-  if (!description) return false
-  if (description === normalizeTitle(product.title)) return false
-  return !product.keyFeatures.some((feature) => {
-    const key = normalizeTitle(feature)
-    return key.length > 0 && (key === description || key.includes(description))
-  })
+const RESULTS_GRID_CLASS = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+
+const USELESS_CATEGORIES = ["general", "uncategorized", "unknown", "other", "products"]
+
+function usefulCategory(category: string): string | null {
+  const trimmed = category.trim()
+  if (!trimmed) return null
+  if (USELESS_CATEGORIES.includes(trimmed.toLowerCase())) return null
+  return trimmed
+}
+
+function lowestPricesByProduct(products: ProductResult[], deals: DealResult[]): Map<string, number> {
+  const lowestByProduct = new Map<string, number>()
+  for (const deal of deals) {
+    // Link each deal to at most one product, mirroring the deal-card href
+    // logic, so a deal's price is never attributed to two products.
+    const productMatch =
+      products.find((product) => product.id === deal.productId) ?? findProductMatch(deal.title, products)
+    const linkedProductId = deal.productId ?? productMatch?.id
+    if (!linkedProductId) continue
+    const current = lowestByProduct.get(linkedProductId)
+    if (current === undefined || deal.price < current) lowestByProduct.set(linkedProductId, deal.price)
+  }
+  return lowestByProduct
+}
+
+function DealCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest shadow-card">
+      <div className="aspect-[4/3] animate-pulse bg-surface-container-high" />
+      <div className="flex flex-col gap-3 p-4">
+        <div className="h-6 w-24 animate-pulse rounded-full bg-surface-container-high" />
+        <div className="space-y-2">
+          <div className="h-5 w-full animate-pulse rounded-sm bg-surface-container-high" />
+          <div className="h-5 w-3/4 animate-pulse rounded-sm bg-surface-container-high" />
+        </div>
+        <div className="h-7 w-20 animate-pulse rounded-sm bg-surface-container-high" />
+        <div className="h-11 w-full animate-pulse rounded-sm bg-surface-container-high" />
+      </div>
+    </div>
+  )
 }
 
 const EXAMPLE_QUERIES = [
@@ -62,6 +96,7 @@ function HomeInner() {
   const [sortBy, setSortBy] = useState("Ranked Value")
   const [loading, setLoading] = useState(Boolean(initialQ))
   const [error, setError] = useState<string | null>(null)
+  const [searchFailed, setSearchFailed] = useState(false)
   const [data, setData] = useState<SearchResponse | null>(null)
   const [saved, setSaved] = useState(false)
   const ranRef = useRef<string>("")
@@ -79,6 +114,7 @@ function HomeInner() {
     setSubmittedQuery(q)
     setLoading(true)
     setError(null)
+    setSearchFailed(false)
     setData(null)
     setSaved(false)
     try {
@@ -95,6 +131,7 @@ function HomeInner() {
         ph?.capture("search_performed", {query: q, count: json.count})
       }
     } catch (err) {
+      setSearchFailed(true)
       setError(err instanceof Error ? err.message : "Search failed")
     } finally {
       setLoading(false)
@@ -105,10 +142,12 @@ function HomeInner() {
     e?.preventDefault()
     const trimmed = query.trim()
     if (!trimmed) {
+      setSearchFailed(false)
       setError("Type a product to search")
       return
     }
     if (trimmed.length < 2) {
+      setSearchFailed(false)
       setError("Enter at least 2 characters")
       return
     }
@@ -117,10 +156,17 @@ function HomeInner() {
     await runSearch(trimmed)
   }
 
+  function retrySearch() {
+    const q = submittedQuery.trim()
+    if (!q || loading) return
+    void runSearch(q)
+  }
+
   function runExample(example: string) {
     if (loading) return
     setQuery(example)
     setError(null)
+    setSearchFailed(false)
     ranRef.current = example
     router.replace(`/?q=${encodeURIComponent(example)}`)
     void runSearch(example)
@@ -140,6 +186,7 @@ function HomeInner() {
       }
       setSaved(true)
     } catch (err) {
+      setSearchFailed(false)
       setError(err instanceof Error ? err.message : "Save failed")
     }
   }
@@ -183,6 +230,9 @@ function HomeInner() {
   const displayedDeals = data ? sortedDeals(data.dealResults) : []
   const lowestDealPrice =
     displayedDeals.length > 0 ? Math.min(...displayedDeals.map((deal) => deal.price)) : undefined
+  const lowestPriceByProduct = data
+    ? lowestPricesByProduct(data.productResults, data.dealResults)
+    : new Map<string, number>()
   const trimmedQuery = query.trim()
 
   return (
@@ -233,66 +283,119 @@ function HomeInner() {
                 <p className="text-label-md text-secondary">Compares prices across stores via Google Shopping</p>
               </div>
             </form>
-            {error ? <p className="text-body-md text-error mt-md text-center">{error}</p> : null}
+            {error ? (
+              <div
+                role="alert"
+                className="mt-md flex flex-col items-center justify-center gap-3 rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-md text-center shadow-card sm:flex-row"
+              >
+                <p className="text-body-md text-on-surface">{error}</p>
+                {searchFailed && submittedQuery.trim() ? (
+                  <Button variant="secondary" onClick={retrySearch} disabled={loading}>
+                    Retry search
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </section>
 
         {!data && !loading ? <HowItWorks /> : null}
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-lg text-body-md text-on-surface-variant">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span> Mining live sources...
-          </div>
+          <section aria-busy="true">
+            <div
+              role="status"
+              className="mb-md flex items-center justify-center gap-2 py-md text-body-md text-on-surface-variant"
+            >
+              <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span> Mining live sources...
+            </div>
+            <div className={RESULTS_GRID_CLASS}>
+              {Array.from({length: 8}).map((_, index) => (
+                <DealCardSkeleton key={index} />
+              ))}
+            </div>
+          </section>
         ) : null}
 
         {data ? (
           <section>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-md mb-lg">
-              <div>
-                <p className="text-label-md text-secondary mb-1">
-                  {hasResults ? `Found ${data.count} results across ${data.stores} stores` : "No results"}
-                </p>
-                <h2 className="text-headline-md text-on-surface">
-                  {hasResults ? `${submittedQuery}` : `No matches for ${submittedQuery}`}
-                </h2>
-              </div>
-              <div className="flex items-center gap-sm">
-                {hasResults ? (
-                  <>
-                    <span className="text-label-md text-secondary">Sort by:</span>
-                    <Select
-                      options={["Ranked Value", "Price: Low to High", "Discount %"]}
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                    />
-                  </>
-                ) : null}
-                <div className="ml-2">
-                  {isSignedIn ? (
-                    <Button variant="secondary" onClick={handleSave} disabled={saved}>
-                      {saved ? "Saved" : "Save search"}
-                    </Button>
-                  ) : (
-                    <SignInButton mode="modal">
-                      <Button variant="secondary">Save search</Button>
-                    </SignInButton>
-                  )}
+            <div className="sticky top-[72px] z-30 mb-lg rounded-lg border border-outline-variant bg-surface-container-lowest/95 px-md py-3 shadow-card backdrop-blur">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                  <p className="text-label-md text-secondary">
+                    {hasResults ? `Found ${data.count} results across ${data.stores} stores` : "No results"}
+                  </p>
+                  <h2 className="truncate text-headline-md text-on-surface">
+                    {hasResults ? `${submittedQuery}` : `No matches for ${submittedQuery}`}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2 sm:gap-sm">
+                  {hasResults ? (
+                    <>
+                      <label htmlFor="results-sort" className="sr-only text-label-md text-secondary min-[480px]:not-sr-only">
+                        Sort by:
+                      </label>
+                      <Select
+                        id="results-sort"
+                        className="min-h-11 min-w-0 flex-1 sm:flex-none"
+                        options={["Ranked Value", "Price: Low to High", "Discount %"]}
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                      />
+                    </>
+                  ) : null}
+                  <div className="ml-auto shrink-0 sm:ml-2">
+                    {isSignedIn ? (
+                      <Button variant="secondary" className="min-h-11" onClick={handleSave} disabled={saved}>
+                        {saved ? "Saved" : "Save search"}
+                      </Button>
+                    ) : (
+                      <SignInButton mode="modal">
+                        <Button variant="secondary" className="min-h-11">Save search</Button>
+                      </SignInButton>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
 
             {!hasResults ? (
-              <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-xl text-center">
+              <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-xl text-center shadow-card">
+                <Icon name="search_off" size={40} className="mx-auto mb-md text-outline" />
                 <p className="text-body-lg text-on-surface mb-md">No deals matched that query.</p>
-                <p className="text-body-md text-on-surface-variant mb-lg">Try a broader query or browse the full catalog.</p>
-                <Button variant="primary" onClick={() => setQuery("")}>Clear search</Button>
+                <p className="text-body-md text-on-surface-variant mb-lg">
+                  Try a broader query, or browse the full catalog of recent deals.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setQuery("")
+                      setSubmittedQuery("")
+                      setData(null)
+                      setError(null)
+                      setSearchFailed(false)
+                      ranRef.current = ""
+                      router.replace("/")
+                    }}
+                  >
+                    Clear search
+                  </Button>
+                  <Link
+                    href="/deals"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-outline-variant bg-surface-container-lowest px-md py-sm text-label-md text-on-surface shadow-card transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    Browse deals
+                    <Icon name="arrow_forward" size={16} />
+                  </Link>
+                </div>
               </div>
             ) : (
               <>
                 {data.dealResults.length > 0 ? (
                   <>
                     <h3 className="text-title-md text-on-surface mb-md">Deals</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md mb-xl">
+                    <div className={`${RESULTS_GRID_CLASS} mb-xl`}>
                       {displayedDeals.map((deal) => {
                         const productMatch =
                           data.productResults.find((product) => product.id === deal.productId) ??
@@ -310,7 +413,7 @@ function HomeInner() {
                             price={`$${deal.price.toFixed(2)}`}
                             originalPrice={deal.originalPrice ? `$${deal.originalPrice.toFixed(2)}` : undefined}
                             dropLabel={deal.discountAmount}
-                            bestPrice={deal.price === lowestDealPrice}
+                            bestPrice={displayedDeals.length > 1 && deal.price === lowestDealPrice}
                             dealUrl={deal.url}
                             productHref={productHref}
                             onDealClick={() => trackDealClick(deal)}
@@ -325,49 +428,81 @@ function HomeInner() {
                 {data.productResults.length > 0 ? (
                   <>
                     <h3 className="text-title-md text-on-surface mb-md">Products</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
-                      {data.productResults.map((product) => (
-                        <div
-                          key={product.id}
-                          className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col shadow-card"
-                        >
-                          <div className="h-48 bg-white border-b border-outline-variant flex items-center justify-center p-4 overflow-hidden">
-                            {product.thumbnail ? (
-                              <img
-                                alt={product.title}
-                                src={product.thumbnail}
-                                className="max-h-full max-w-full object-contain mix-blend-multiply"
-                              />
-                            ) : (
-                              <Icon name="image" size={48} className="text-outline" />
-                            )}
-                          </div>
-                          <div className="p-md flex flex-col flex-1">
-                            <div className="text-label-sm text-secondary mb-1">{product.category}</div>
-                            <h4 className="text-title-md text-on-surface mb-1">{product.title}</h4>
-                            <ul className="list-disc list-inside text-body-md text-on-surface-variant mb-2">
-                              {product.keyFeatures.map((f) => (
-                                <li key={f}>{f}</li>
-                              ))}
-                            </ul>
-                            {descriptionAddsValue(product) ? (
-                              <p className="text-body-md text-on-surface-variant mb-3">{product.description}</p>
-                            ) : null}
-                            <div className="flex gap-2 mt-auto">
-                              {isSignedIn ? (
-                                <Button variant="primary" onClick={() => handleFollow(product.id)}>Follow</Button>
+                    <div className={RESULTS_GRID_CLASS}>
+                      {data.productResults.map((product) => {
+                        const category = usefulCategory(product.category)
+                        const lowestPrice = lowestPriceByProduct.get(product.id)
+                        return (
+                          <div
+                            key={product.id}
+                            className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest shadow-card"
+                          >
+                            <div className="flex h-36 items-center justify-center overflow-hidden border-b border-outline-variant bg-white p-3">
+                              {product.thumbnail ? (
+                                <img
+                                  alt={product.title}
+                                  src={product.thumbnail}
+                                  className="max-h-full max-w-full object-contain"
+                                />
                               ) : (
-                                <SignInButton mode="modal">
-                                  <Button variant="primary">Follow</Button>
-                                </SignInButton>
+                                <Icon name="image" size={40} className="text-outline" />
                               )}
-                              <a href={`/products/${product.id}`} className="inline-flex min-h-10 items-center gap-1 text-label-md text-primary hover:underline">
-                                View product <Icon name="arrow_forward" size={14} />
-                              </a>
+                            </div>
+                            <div className="flex min-w-0 flex-1 flex-col p-4">
+                              <div className="mb-1 min-h-4 truncate text-label-sm text-secondary">
+                                {category ?? ""}
+                              </div>
+                              <h4 className="line-clamp-2 min-h-12 text-title-md text-on-surface">
+                                {product.title}
+                              </h4>
+                              <div className="mt-auto">
+                                <div className="flex min-h-7 flex-wrap items-baseline gap-x-1.5 pt-3">
+                                  {lowestPrice !== undefined ? (
+                                    <>
+                                      <span className="text-label-sm text-secondary">From</span>
+                                      <span className="text-xl font-extrabold leading-7 text-primary">
+                                        ${lowestPrice.toFixed(2)}
+                                      </span>
+                                      <span className="text-label-sm text-secondary">lowest known price</span>
+                                    </>
+                                  ) : null}
+                                </div>
+                                <div className="mt-3 flex flex-col gap-2 min-[480px]:flex-row">
+                                  <a
+                                    href={`/products/${product.id}`}
+                                    className="inline-flex min-h-11 w-full min-w-0 flex-1 items-center justify-center gap-2 rounded-sm bg-primary-gradient px-4 py-2.5 text-title-md text-on-primary shadow-card transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background min-[480px]:w-auto"
+                                  >
+                                    <span className="truncate">View product</span>
+                                    <Icon name="arrow_forward" size={16} className="shrink-0" />
+                                  </a>
+                                  {isSignedIn ? (
+                                    <Button
+                                      variant="secondary"
+                                      className="min-h-11 w-full shrink-0 min-[480px]:w-auto"
+                                      aria-label={`Follow ${product.title}`}
+                                      onClick={() => handleFollow(product.id)}
+                                    >
+                                      <Icon name="favorite" size={16} />
+                                      Follow
+                                    </Button>
+                                  ) : (
+                                    <SignInButton mode="modal">
+                                      <Button
+                                        variant="secondary"
+                                        className="min-h-11 w-full shrink-0 min-[480px]:w-auto"
+                                        aria-label={`Follow ${product.title}`}
+                                      >
+                                        <Icon name="favorite" size={16} />
+                                        Follow
+                                      </Button>
+                                    </SignInButton>
+                                  )}
+                                </div>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   </>
                 ) : null}
