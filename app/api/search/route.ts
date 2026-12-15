@@ -3,6 +3,13 @@ import {openai} from "@ai-sdk/openai"
 import {generateObject} from "ai"
 import {z} from "zod"
 
+import {
+  filterDealsByBudget,
+  parseExplicitBudget,
+  productsWithInBudgetOffers,
+  selectVerifiedBudgetListings,
+  type ExplicitBudget,
+} from "@/lib/search/budget"
 import {readClient} from "@/sanity/lib/serverClient"
 import {searchConfigQuery} from "@/sanity/lib/queries/searchConfig"
 import {fetchAllSources} from "@/lib/search/adapters"
@@ -28,6 +35,7 @@ type ResultInput = {
   dealResults: DealResult[]
   productResults: ProductResult[]
   reply?: string
+  budget?: ExplicitBudget | null
 }
 
 /**
@@ -35,7 +43,8 @@ type ResultInput = {
  * result, and only then let the route respond.
  */
 async function finalizeResults(input: ResultInput) {
-  const productResults = dedupeProducts(input.productResults).map((product) => ({
+  const budget = input.budget ?? null
+  let productResults = dedupeProducts(input.productResults).map((product) => ({
     ...product,
     id: productIdForTitle(product.title),
   }))
@@ -44,18 +53,29 @@ async function finalizeResults(input: ResultInput) {
     productIdByTitle.get(normalizeTitle(title)) ??
     productResults.find((product) => titlesMatch(product.title, title))?.id
 
-  const dealResults = dedupeDeals(input.dealResults).map((deal) => ({
+  // Enforce the explicit budget on the final response, before counts and
+  // persistence: rejected offers are never stored as results of this search.
+  const dealResults = dedupeDeals(filterDealsByBudget(input.dealResults, budget)).map((deal) => ({
     ...deal,
     id: dealIdForListing(deal.title, deal.merchant),
     productId: findProductId(deal.title),
   }))
+
+  if (budget) {
+    const linkedProductIds = new Set(
+      dealResults.map((deal) => deal.productId).filter((id): id is string => Boolean(id)),
+    )
+    productResults = productResults.filter((product) => linkedProductIds.has(product.id))
+  }
 
   const response = {
     count: dealResults.length + productResults.length,
     stores: new Set(dealResults.map((deal) => deal.merchant)).size,
     dealResults,
     productResults,
-    ...(input.reply ? {reply: input.reply} : {}),
+    // Capped searches never expose the model's free-text reply; it is not
+    // derived from the verified result set.
+    ...(budget || !input.reply ? {} : {reply: input.reply}),
   }
 
   const validated = SearchResponseSchema.parse(response)
@@ -79,6 +99,7 @@ export async function POST(request: Request) {
     return Response.json({error: "Invalid query", details: parsed.error.flatten()}, {status: 400})
   }
   const {query} = parsed.data
+  const budget = parseExplicitBudget(query)
 
   let searchConfig: {scope?: {sources?: string[]; categories?: string[]}; instructions?: string} | null = null
   try {
@@ -91,8 +112,17 @@ export async function POST(request: Request) {
   const instructions: string = searchConfig?.instructions ?? ""
 
   const rawListings = await fetchAllSources(query, scopeSources)
+  // Source boundary for capped searches: only real offers with a verified USD
+  // display price are eligible, and each is normalized to that displayed price
+  // (in cents) before comparison. Both paths below build only from these.
+  // Uncapped: unchanged.
+  const eligibleListings = selectVerifiedBudgetListings(rawListings, budget)
 
-  const snippets = rawListings.slice(0, 5).map((r) => toSnippet(r.title, r.price, r.site, r.url))
+  // Capped searches give the model only the verified in-budget offers. If
+  // none exist, skip the model entirely and let the deterministic path return
+  // the empty state.
+  const promptListings = budget ? eligibleListings : rawListings
+  const snippets = promptListings.slice(0, 5).map((r) => toSnippet(r.title, r.price, r.site, r.url))
 
   const fullPrompt = `${SYSTEM_PROMPT}
 
@@ -112,8 +142,9 @@ Rank by specificity and return JSON.`
 
   const openRouterKey = process.env.OPENROUTER_API_KEY
   const openRouterModel = process.env.OPENROUTER_MODEL ?? "meta-llama/llama-3.1-8b:free"
+  const modelHasInput = !budget || eligibleListings.length > 0
 
-  if (openRouterKey) {
+  if (modelHasInput && openRouterKey) {
     try {
       const openrouter = createOpenRouter({apiKey: openRouterKey})
       const {object} = await generateObject({
@@ -126,7 +157,7 @@ Rank by specificity and return JSON.`
     } catch {
       llmData = null
     }
-  } else if (process.env.OPENAI_API_KEY) {
+  } else if (modelHasInput && process.env.OPENAI_API_KEY) {
     try {
       const {object} = await generateObject({
         model: openai("gpt-4o-mini"),
@@ -143,7 +174,7 @@ Rank by specificity and return JSON.`
   if (llmData) {
     const validated = SearchResponseSchema.safeParse(llmData)
     if (validated.success) {
-      const urlMap = new Map(rawListings.map((r) => [r.url, r]))
+      const urlMap = new Map(eligibleListings.map((r) => [r.url, r]))
       const groundedDeals = validated.data.dealResults.map((d) => {
         const raw = urlMap.get(d.url)
         if (!raw) return null
@@ -163,38 +194,51 @@ Rank by specificity and return JSON.`
         }
       })
       if (groundedDeals.every(Boolean)) {
-        const finalized = await finalizeResults({
-          query,
-          dealResults: rankDeals(groundedDeals as DealResult[], query),
-          productResults: rankProducts(validated.data.productResults, query),
-          reply: validated.data.reply,
-        })
-        return Response.json(finalized)
+        // Grounded deals carry the verified displayed price (never the AI's
+        // estimate or the original price), so budget-filter on that price
+        // before ranking; finalizeResults re-enforces it before persisting.
+        const withinBudgetDeals = filterDealsByBudget(groundedDeals as DealResult[], budget)
+        // If the AI path yields no qualifying deals but verified in-budget
+        // source offers exist, fall through to the deterministic fallback.
+        if (!budget || withinBudgetDeals.length > 0 || eligibleListings.length === 0) {
+          const withinBudgetProducts = productsWithInBudgetOffers(
+            validated.data.productResults,
+            withinBudgetDeals,
+            budget,
+          )
+          const finalized = await finalizeResults({
+            query,
+            budget,
+            dealResults: rankDeals(withinBudgetDeals, query),
+            productResults: rankProducts(withinBudgetProducts, query),
+            // The model's prose is only allowed when no explicit cap applies.
+            reply: budget ? undefined : validated.data.reply,
+          })
+          return Response.json(finalized)
+        }
       }
     }
   }
 
-  const dealResults = rankDeals(
-    rawListings.map((r) => ({
-      id: dealIdForListing(r.title, r.site),
-      merchant: r.site,
-      productLabel: r.title,
-      title: r.title,
-      thumbnail: r.thumbnail,
-      price: r.price,
-      originalPrice: r.originalPrice,
-      discountAmount:
-        r.originalPrice && r.originalPrice > r.price
-          ? `${Math.round(((r.originalPrice - r.price) / r.originalPrice) * 100)}% OFF`
-          : undefined,
-      description: (r.description ?? r.title).slice(0, 200),
-      url: r.url,
-      directUrl: r.directUrl,
-      immersiveToken: r.immersiveToken,
-      matchedPrice: r.price,
-    })),
-    query,
-  )
+  const mappedDeals = eligibleListings.map((r) => ({
+    id: dealIdForListing(r.title, r.site),
+    merchant: r.site,
+    productLabel: r.title,
+    title: r.title,
+    thumbnail: r.thumbnail,
+    price: r.price,
+    originalPrice: r.originalPrice,
+    discountAmount:
+      r.originalPrice && r.originalPrice > r.price
+        ? `${Math.round(((r.originalPrice - r.price) / r.originalPrice) * 100)}% OFF`
+        : undefined,
+    description: (r.description ?? r.title).slice(0, 200),
+    url: r.url,
+    directUrl: r.directUrl,
+    immersiveToken: r.immersiveToken,
+    matchedPrice: r.price,
+  }))
+  const dealResults = rankDeals(filterDealsByBudget(mappedDeals, budget), query)
 
   const productMap = new Map<string, (typeof dealResults)[number]>()
   for (const d of dealResults) {
@@ -212,6 +256,6 @@ Rank by specificity and return JSON.`
     query,
   )
 
-  const finalized = await finalizeResults({query, dealResults, productResults})
+  const finalized = await finalizeResults({query, budget, dealResults, productResults})
   return Response.json(finalized)
 }

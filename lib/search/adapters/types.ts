@@ -1,6 +1,10 @@
 export type RawListing = {
   title: string
   price: number
+  /** ISO currency evidence captured from the source, when available. */
+  currency?: string
+  /** Raw price text exactly as returned by the source, when available. */
+  priceText?: string
   originalPrice?: number
   url: string
   directUrl?: string

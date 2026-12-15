@@ -1,3 +1,4 @@
+import {parseUsdPriceText} from "../budget.ts"
 import type {RawListing} from "./types"
 
 function parsePrice(value: unknown): number | undefined {
@@ -6,6 +7,31 @@ function parsePrice(value: unknown): number | undefined {
     const n = Number(value.replace(/[^0-9.]/g, ""))
     return Number.isFinite(n) ? n : undefined
   }
+  return undefined
+}
+
+const FOREIGN_CURRENCY_CODE = /\b(CAD|EUR|GBP|JPY|AUD|NZD|CHF|CNY|INR|MXN|BRL|ZAR|SEK|NOK|DKK|PLN|HKD|SGD|KRW|TRY)\b/i
+
+/**
+ * Currency evidence captured at the source boundary. The numeric price alone
+ * (after stripping symbols) is not evidence, and neither is a bare SerpAPI
+ * extracted_price: the gl=us request locale is a search setting, not proof
+ * of an individual offer's currency. Only a strict USD price text counts as
+ * USD; foreign or unknown display text ("See price in cart") does not.
+ */
+function currencyEvidence(priceText: unknown): string | undefined {
+  if (typeof priceText === "string" && priceText.trim()) {
+    const foreign = FOREIGN_CURRENCY_CODE.exec(priceText)
+    if (foreign) return foreign[1].toUpperCase()
+    if (priceText.includes("£")) return "GBP"
+    if (priceText.includes("€")) return "EUR"
+    if (priceText.includes("₹")) return "INR"
+    if (priceText.includes("¥")) return "JPY"
+    if (/CA\$|C\$/i.test(priceText)) return "CAD"
+    if (parseUsdPriceText(priceText) !== null) return "USD"
+    return undefined
+  }
+  // No price text: a bare extracted number carries no currency evidence.
   return undefined
 }
 
@@ -84,6 +110,8 @@ export async function fetchSerpApi(query: string, scope: string[]): Promise<RawL
       listings.push({
         title: r.title,
         price,
+        currency: currencyEvidence(r.price),
+        priceText: typeof r.price === "string" ? r.price : undefined,
         originalPrice: parsePrice((r as {extracted_old_price?: number; old_price?: string}).extracted_old_price ?? (r as {old_price?: string}).old_price),
         url: r.product_link,
         directUrl: merchantUrl(r.link),
